@@ -1,0 +1,324 @@
+// Arranque, sesión, estructura (barra lateral / pestañas) y enrutado por hash.
+import { get, post, session, onUnauthorized } from './api.js?v=2';
+import { $, $$, esc, icon, avatar, avatarStack, toast, LOGO, skeleton, emptyState } from './ui.js?v=2';
+import { renderLogin } from './views/login.js?v=2';
+import { workerRoutes, workerNav } from './views/worker.js?v=2';
+import { adminRoutes, adminNav } from './views/admin.js?v=2';
+import { openPinModal, openSessionSwitcher } from './views/shared.js?v=2';
+
+const root = document.getElementById('app');
+let routes = [];
+let cleanups = [];
+let viewToken = 0;
+let inAppNavigations = 0;
+let hashBound = false;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  window.__installPrompt = e;
+});
+
+onUnauthorized(() => {
+  if (!session.user) return;
+  session.user = null;
+  toast('Tu sesión ha caducado. Vuelve a iniciar sesión.', 'warning');
+  showLogin();
+});
+
+function compile(list) {
+  return list.map((r) => {
+    const keys = [];
+    const re = new RegExp('^' + r.path.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '/?$');
+    return { ...r, re, keys };
+  });
+}
+
+function currentHash() {
+  const h = location.hash.replace(/^#/, '') || '/';
+  const [path, qs = ''] = h.split('?');
+  return { path, query: Object.fromEntries(new URLSearchParams(qs)) };
+}
+
+function matchRoute(path) {
+  for (const r of routes) {
+    const m = r.re.exec(path);
+    if (m) {
+      const params = {};
+      r.keys.forEach((k, i) => { params[k] = decodeURIComponent(m[i + 1]); });
+      return { r, params };
+    }
+  }
+  return null;
+}
+
+function stopView() {
+  cleanups.splice(0).forEach((fn) => { try { fn(); } catch { /* ignorar */ } });
+}
+
+// ---------------------------------------------------------------------------
+
+function showLogin() {
+  stopView();
+  viewToken++;
+  document.title = 'Acceso · Integración Social';
+  renderLogin(root, {
+    onLogin(data) {
+      session.user = data.user;
+      session.csrf = data.csrf;
+      startApp(true);
+    },
+  });
+}
+
+function navLink(item) {
+  const badge = item.badge ? `<span class="nav-badge ${item.badgeClass || ''}" data-badge="${item.badge}" hidden></span>` : '';
+  return `<a href="#${item.path}" data-nav="${item.path}">${icon(item.icon)}<span>${esc(item.label)}</span>${badge}</a>`;
+}
+
+function tabLink(item) {
+  const badge = item.badge ? `<span class="dot-badge" data-badge="${item.badge}" hidden></span>` : '';
+  return `<a href="#${item.path}" data-nav="${item.path}">${icon(item.icon)}<span>${esc(item.label)}</span>${badge}</a>`;
+}
+
+function shellHTML(u, nav) {
+  const roleLabel = u.role === 'admin' ? 'Dirección / RRHH' : (u.position || 'Trabajadora');
+  return `
+  <div class="shell">
+    <aside class="sidebar" aria-label="Navegación principal">
+      <div class="sidebar-brand">${LOGO}<div><strong>Integración Social</strong><span>Aplicación de trabajo</span></div></div>
+      <nav class="sidebar-nav">
+        ${nav.sidebar.map((g) => `<p class="nav-group">${esc(g.group)}</p>${g.items.map(navLink).join('')}`).join('')}
+      </nav>
+      <div class="sidebar-user">
+        <button type="button" class="sidebar-user-id" data-account>
+          ${u.session_mates?.length ? avatarStack([{ name: u.name, color: u.color }, ...u.session_mates], 3) : avatar(u.name, u.color, 'sm')}
+          <div><strong>${esc(u.name)}</strong><span>${u.session_mates?.length ? `+ ${u.session_mates.map((m) => m.name).join(', ')}` : esc(roleLabel)}</span></div>
+        </button>
+        <button class="btn-icon" type="button" data-action="logout" title="Cerrar sesión" aria-label="Cerrar sesión">${icon('logout')}</button>
+      </div>
+    </aside>
+    <div class="main">
+      <header class="topbar">
+        <button class="btn-icon" type="button" data-action="back" aria-label="Volver" hidden>${icon('left')}</button>
+        <span class="topbar-brand-mobile" data-brand>${LOGO}</span>
+        <div class="topbar-title"><h1 id="view-title">Integración Social</h1><p id="view-subtitle" hidden></p></div>
+        <div class="topbar-actions">
+          <a class="btn-icon" href="#/avisos" aria-label="Tablón de comunicados" title="Tablón de comunicados">${icon('bell')}<span class="dot-badge" data-badge="unread" hidden></span></a>
+          <a class="topbar-avatar" href="#/mas" aria-label="Mi cuenta" data-account>
+            ${u.session_mates?.length ? avatarStack([{ name: u.name, color: u.color }, ...u.session_mates], 3) : avatar(u.name, u.color)}
+          </a>
+        </div>
+      </header>
+      <div class="offline-banner" data-offline hidden>${icon('wifiOff')} Sin conexión: los datos no se actualizarán hasta recuperar la red.</div>
+      <main id="view" class="view" tabindex="-1"></main>
+    </div>
+    <nav class="tabbar" aria-label="Navegación">${nav.tabs.map(tabLink).join('')}</nav>
+  </div>`;
+}
+
+function startApp(fresh) {
+  const u = session.user;
+  const isAdmin = u.role === 'admin';
+  routes = compile(isAdmin ? adminRoutes : workerRoutes);
+  root.innerHTML = shellHTML(u, isAdmin ? adminNav : workerNav);
+
+  root.querySelector('[data-action="logout"]').addEventListener('click', logout);
+  root.querySelector('[data-action="back"]').addEventListener('click', goBack);
+  root.querySelectorAll('[data-account]').forEach((el) => el.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (!session.user.session_mates?.length) { navigate('/mas'); return; }
+    openSessionSwitcher(session.user, {
+      onSwitched: (newUser) => {
+        if (!newUser) { session.user = null; session.csrf = null; showLogin(); return; }
+        session.user = newUser;
+        startApp(false);
+      },
+    });
+  }));
+  const offline = root.querySelector('[data-offline]');
+  const syncOnline = () => { offline.hidden = navigator.onLine; };
+  window.addEventListener('online', syncOnline);
+  window.addEventListener('offline', syncOnline);
+  syncOnline();
+
+  if (!hashBound) {
+    window.addEventListener('hashchange', () => { inAppNavigations++; route(); });
+    hashBound = true;
+  }
+  if (fresh || !matchRoute(currentHash().path)) {
+    history.replaceState(null, '', '#' + routes[0].path);
+  }
+  route();
+
+  if (u.must_change_pin) {
+    openPinModal({ forced: true, onDone: (user) => { session.user = user; } });
+  }
+}
+
+async function logout() {
+  try { await post('auth.logout'); } catch { /* la sesión se cierra igualmente en local */ }
+  session.user = null;
+  session.csrf = null;
+  history.replaceState(null, '', location.pathname + location.search);
+  showLogin();
+}
+
+function setTitle(title, subtitle = '') {
+  const h = $('#view-title', root);
+  const s = $('#view-subtitle', root);
+  if (!h) return;
+  h.textContent = title;
+  s.textContent = subtitle;
+  s.hidden = !subtitle;
+  document.title = `${title} · Integración Social`;
+}
+
+function setBadge(key, n) {
+  $$(`[data-badge="${key}"]`, root).forEach((el) => {
+    el.textContent = n > 99 ? '99+' : String(n);
+    el.hidden = !n;
+  });
+}
+
+function navigate(path, { replace = false } = {}) {
+  const target = '#' + path;
+  if (replace) {
+    history.replaceState(null, '', target);
+    route();
+  } else if (location.hash === target) {
+    route();
+  } else {
+    location.hash = target;
+  }
+}
+
+function goBack() {
+  const back = root.querySelector('[data-action="back"]').dataset.back || routes[0].path;
+  if (inAppNavigations > 0 && history.length > 1) history.back();
+  else navigate(back, { replace: true });
+}
+
+async function route() {
+  if (!session.user) return;
+  const { path, query } = currentHash();
+  const found = matchRoute(path);
+  if (!found) {
+    history.replaceState(null, '', '#' + routes[0].path);
+    route();
+    return;
+  }
+  const { r, params } = found;
+  stopView();
+  const token = ++viewToken;
+
+  const view = document.getElementById('view');
+  view.className = 'view' + (r.wide ? ' view-wide' : '');
+  // Cada vista pinta en su propio contenedor: si la usuaria navega mientras
+  // carga, la vista anterior escribe en un nodo ya desconectado.
+  const el = document.createElement('div');
+  el.innerHTML = skeleton();
+  view.replaceChildren(el);
+
+  const key = r.nav || r.path;
+  $$('.sidebar [data-nav]', root).forEach((a) => a.classList.toggle('active', a.dataset.nav === key));
+  const tabs = $$('.tabbar [data-nav]', root);
+  const inTabs = tabs.some((a) => a.dataset.nav === key);
+  tabs.forEach((a) => a.classList.toggle('active', inTabs ? a.dataset.nav === key : a.dataset.nav === '/mas'));
+
+  const backBtn = root.querySelector('[data-action="back"]');
+  backBtn.hidden = !r.back;
+  backBtn.dataset.back = r.back || '';
+  root.querySelector('[data-brand]').hidden = !!r.back;
+  setTitle(r.title, r.subtitle || '');
+  window.scrollTo(0, 0);
+
+  const ctx = {
+    el,
+    params,
+    query,
+    user: session.user,
+    isActive: () => token === viewToken,
+    onCleanup: (fn) => { if (token === viewToken) cleanups.push(fn); else fn(); },
+    setTitle: (t, s) => { if (token === viewToken) setTitle(t, s); },
+    navigate,
+    setBadge,
+    logout,
+    reload: () => { if (token === viewToken) route(); },
+  };
+
+  try {
+    await r.render(ctx);
+  } catch (e) {
+    if (token !== viewToken) return;
+    el.innerHTML = `<div class="card">${emptyState({
+      icon: 'alert',
+      title: 'No se ha podido cargar esta sección',
+      text: e?.message || 'Error inesperado.',
+      action: `<button type="button" class="btn btn-primary" data-retry>${icon('refresh')} Reintentar</button>`,
+    })}</div>`;
+    el.querySelector('[data-retry]').addEventListener('click', () => route());
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  if (location.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(location.hostname)) return;
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && !reloading) {
+      reloading = true;
+      location.reload();
+    }
+  });
+  window.addEventListener('load', async () => {
+    try {
+      const reg = await navigator.serviceWorker.register('sw.js');
+      const offer = (worker) => toast('Hay una nueva versión de la aplicación disponible.', 'info', {
+        ms: 0,
+        action: { label: 'Actualizar', onClick: () => worker.postMessage('SKIP_WAITING') },
+      });
+      if (reg.waiting && hadController) offer(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const w = reg.installing;
+        w?.addEventListener('statechange', () => {
+          if (w.state === 'installed' && navigator.serviceWorker.controller) offer(w);
+        });
+      });
+    } catch { /* sin service worker la app funciona igual, solo online */ }
+  });
+}
+
+async function boot() {
+  registerServiceWorker();
+
+  // El hosting gratuito a veces tarda: si en unos segundos no hay respuesta,
+  // que se note (en vez de dejar el logo estático sin explicación).
+  const slowNotice = setTimeout(() => {
+    const hint = document.querySelector('.boot [data-slow]');
+    if (hint) hint.hidden = false;
+  }, 4000);
+
+  try {
+    const me = await get('auth.me');
+    session.user = me.user;
+    session.csrf = me.csrf;
+  } catch (e) {
+    clearTimeout(slowNotice);
+    root.innerHTML = `<div class="boot"><div class="card" style="max-width:420px;margin:16px">${emptyState({
+      icon: 'wifiOff',
+      title: 'No se puede conectar con el servidor',
+      text: e.message,
+      action: `<button type="button" class="btn btn-primary" data-retry>${icon('refresh')} Reintentar</button>`,
+    })}</div></div>`;
+    root.querySelector('[data-retry]').addEventListener('click', () => location.reload());
+    return;
+  }
+  clearTimeout(slowNotice);
+  if (session.user) startApp(false);
+  else showLogin();
+}
+
+boot();

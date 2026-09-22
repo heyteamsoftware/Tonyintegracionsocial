@@ -1,0 +1,35 @@
+# Integración Social · Aplicación de trabajo
+DirectoryIndex index.html
+Options -Indexes
+
+AddType application/manifest+json .webmanifest
+AddType application/javascript .js
+
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set Referrer-Policy "same-origin"
+    Header set Permissions-Policy "geolocation=(), microphone=(), payment=()"
+
+    # Todo el HTML/JS/CSS se revalida siempre (ETag/Last-Modified): el hosting
+    # aplica por defecto una caché larga y, sin esto, un despliegue nuevo no
+    # llegaría a los navegadores que ya visitaron la app. El service worker
+    # sigue sirviendo estos mismos ficheros sin conexión desde su propia caché.
+    <FilesMatch "\.(html|webmanifest|js|css)$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+    <FilesMatch "\.php$">
+        Header set Cache-Control "no-store"
+    </FilesMatch>
+</IfModule>
+
+# Ficheros de documentación y desarrollo que no deben servirse.
+<FilesMatch "^(README\.md|\.gitignore|.*\.sql)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

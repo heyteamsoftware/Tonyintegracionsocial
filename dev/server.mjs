@@ -1,0 +1,170 @@
+// Servidor de desarrollo SIN PHP ni MySQL: sirve la web y simula la API con datos de ejemplo.
+// Uso: node dev/server.mjs  →  http://localhost:5173/?as=worker  |  ?as=admin  |  ?as=guest
+// Solo para revisar la interfaz; no se sube al hosting.
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const PORT = Number(process.env.PORT || 5173);
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json',
+};
+
+const pad = (n) => String(n).padStart(2, '0');
+const day = (offset = 0) => { const x = new Date(); x.setDate(x.getDate() + offset); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; };
+const stamp = (minutesAgo = 0) => { const x = new Date(Date.now() - minutesAgo * 60000); return `${day(0).slice(0, 0)}${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())} ${pad(x.getHours())}:${pad(x.getMinutes())}:${pad(x.getSeconds())}`; };
+const weekStart = () => { const x = new Date(); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; };
+
+const admin = { id: 1, role: 'admin', name: 'Ana Martín', position: 'Dirección / RRHH', employee_code: '', color: '#15803D', must_change_pin: false };
+const workers = [
+  { id: 2, name: 'Lucía Fernández', color: '#0E9384' }, { id: 3, name: 'Marta Ruiz', color: '#7C3AED' },
+  { id: 4, name: 'Sara Gómez', color: '#C2410C' }, { id: 5, name: 'Paula Navarro', color: '#0369A1' },
+  { id: 6, name: 'Irene Molina', color: '#15803D' }, { id: 7, name: 'Carmen Ortega', color: '#BE185D' },
+];
+const me = { id: 2, role: 'worker', name: 'Lucía Fernández', position: 'Técnica en Integración Social', employee_code: 'IS-001', color: '#0E9384', must_change_pin: false };
+const member = (id) => { const w = workers.find((x) => x.id === id); return { id: w.id, name: w.name, color: w.color }; };
+
+const teams = [
+  { id: 1, name: 'Cuadrilla Azul', color: '#1463B3', client_id: 1, client_name: 'Álex R.', client_code: 'IFC-01', members: [member(2), member(3)], active: true, objectives_count: 2, avg_progress: 45 },
+  { id: 2, name: 'Cuadrilla Verde', color: '#0E9384', client_id: 2, client_name: 'Nerea C.', client_code: 'IFC-02', members: [member(4), member(5), member(6)], active: true, objectives_count: 2, avg_progress: 70 },
+  { id: 3, name: 'Cuadrilla Violeta', color: '#7C3AED', client_id: 3, client_name: 'Hugo B.', client_code: 'IFC-03', members: [member(7)], active: true, objectives_count: 0, avg_progress: null },
+];
+const clients = [
+  {
+    id: 1, code: 'IFC-01', name: 'Álex R.', birth_date: '2004-03-15', group_name: 'IFC+21 · 1.º', active: true,
+    general_info: 'Joven de 22 años. Le gusta seguir una rutina estable y anticipar los cambios con antelación.\nParticipa con agrado en actividades de grupo pequeño.',
+    communication: 'Lenguaje oral funcional con frases cortas. Comprende mejor las instrucciones con apoyo visual.', interests: 'Música, fútbol y el transporte.',
+    support_needs: 'Apoyo intermitente en el uso del dinero y en desplazamientos por zonas nuevas.\nNecesita anticipación ante cambios de horario.',
+    allergies: 'Frutos secos (reacción moderada).', medication: '', health_notes: '',
+    emergency_contact: 'Familia (madre): 600 000 001\nTutor del grupo: 900 000 000',
+    crisis_signs: 'Se tapa los oídos\nRepite preguntas sobre el horario', crisis_triggers: 'Ruidos fuertes\nCambios de planes sin avisar',
+    crisis_protocol: 'Hablarle con calma y frases cortas\nAcompañarle a un espacio tranquilo\nOfrecerle sus auriculares\nAvisar al profesorado responsable',
+    crisis_avoid: 'Gritar o hablarle varias personas a la vez\nTocarle sin avisar',
+  },
+  { id: 2, code: 'IFC-02', name: 'Nerea C.', birth_date: '2003-11-02', group_name: 'IFC+21 · 1.º', active: true, support_needs: 'Apoyo en habilidades sociales.', allergies: '', medication: 'Antiepiléptico por la mañana.' },
+  { id: 3, code: 'IFC-03', name: 'Hugo B.', birth_date: '2005-06-21', group_name: 'IFC+21 · 2.º', active: true, support_needs: 'Apoyo extenso para iniciar interacciones.', allergies: '', medication: '' },
+];
+const ws = weekStart();
+const objectives = [
+  { id: 1, team_id: 1, area: 'autonomia', title: 'Trabajar el uso del dinero en compras sencillas', description: 'Paga en la cafetería con monedas y comprueba el cambio con ayuda.', week_start: ws, progress: 60, status: 'en_curso', updated_at: stamp(90), updated_by_name: 'Marta Ruiz' },
+  { id: 2, team_id: 1, area: 'comunicacion', title: 'Fomentar el contacto visual durante la conversación', description: '', week_start: ws, progress: 30, status: 'en_curso', updated_at: stamp(1500), updated_by_name: 'Lucía Fernández' },
+  { id: 3, team_id: 2, area: 'social', title: 'Respetar el turno de palabra en grupo', description: '', week_start: ws, progress: 100, status: 'conseguido', updated_at: stamp(300), updated_by_name: 'Sara Gómez' },
+  { id: 4, team_id: 2, area: 'autonomia', title: 'Preparar una receta sencilla siguiendo pasos', description: '', week_start: ws, progress: 40, status: 'en_curso', updated_at: null, updated_by_name: null },
+].map((o) => { const t = teams.find((x) => x.id === o.team_id); return { ...o, team_name: t.name, team_color: t.color, client_id: t.client_id, client_name: t.client_name }; });
+
+const ev = (o, r, l, c, fb) => ({ objectivity: o, relevance: r, language: l, completeness: c, score: ((o + r + l + c) / 16) * 10, feedback: fb, evaluator_name: 'Ana Martín', evaluated_at: stamp(200) });
+const mk = (id, uid, cid, date, type, ach, hl, desc, evaluation = null, minutes = 30) => {
+  const w = workers.find((x) => x.id === uid); const c = clients.find((x) => x.id === cid); const t = teams.find((x) => x.client_id === cid);
+  return { id, user_id: uid, user_name: w.name, user_color: w.color, client_id: cid, client_name: c.name, client_code: c.code, team_id: t.id, team_name: t.name, objective_id: cid === 1 ? 1 : null, objective_title: cid === 1 ? objectives[0].title : null, date, type, duration_min: 45, description: desc, achievement: ach, highlighted: hl, has_image: false, created_at: stamp(minutes), updated_at: null, evaluation };
+};
+const interventions = [
+  mk(8, 4, 2, day(0), 'conductual', 2, true, 'Contexto: asamblea de la mañana. Nerea interrumpe varias veces y levanta la voz cuando se le pide esperar. Actuación: se utiliza la tarjeta visual de turno y se le ofrece un rol de ayudante. Respuesta: se calma tras dos minutos y participa. Propuesta: anticipar la dinámica antes de empezar.', null, 6),
+  mk(7, 2, 1, day(0), 'autonomia', 3, false, 'Contexto: cafetería del centro a las 11:00. Actuación: apoyo verbal para que Álex seleccione las monedas necesarias para pagar un zumo (1,20 €). Respuesta: cuenta las monedas con ayuda de una plantilla visual y comprueba el cambio. Valoración: mejora respecto a la semana pasada.', null, 25),
+  mk(6, 3, 1, day(-1), 'ocio', 4, false, 'Contexto: patio durante el recreo. Actuación: se propone un juego de pases con balón en pareja. Respuesta: Álex mantiene la actividad 15 minutos, respeta turnos y mira a su compañero al pasar.', ev(4, 4, 3, 3, 'Muy buena descripción de conductas observables. Añade una propuesta de mejora.'), 1500),
+  mk(5, 5, 2, day(-1), 'academico', 3, false, 'Contexto: aula. Actuación: apoyo en la lectura de una receta con pictogramas. Respuesta: identifica 4 de 5 ingredientes.', ev(3, 3, 4, 2, 'Falta la valoración final.'), 1600),
+  mk(4, 7, 3, day(-2), 'autonomia', 1, false, 'Contexto: salida al supermercado. Hugo no quiere entrar por la cantidad de gente. Se decide volver otro día a una hora con menos afluencia.', ev(2, 3, 2, 2, 'Describe con más detalle la actuación y la respuesta del usuario.'), 3000),
+];
+const incidents = [
+  { id: 2, user_id: 4, user_name: 'Sara Gómez', user_color: '#C2410C', client_id: 2, client_name: 'Nerea C.', severity: 'alta', category: 'conducta', title: 'Episodio de desregulación en el pasillo', description: 'Nerea grita y golpea la pared tras un cambio de aula no anticipado. Se aplica el protocolo y se calma a los 5 minutos.', actions_taken: 'Espacio tranquilo, acompañamiento y aviso a la tutora.', occurred_at: stamp(40), status: 'abierta', resolution: null, created_at: stamp(35) },
+  { id: 1, user_id: 2, user_name: 'Lucía Fernández', user_color: '#0E9384', client_id: 1, client_name: 'Álex R.', severity: 'baja', category: 'material', title: 'Auriculares de Álex rotos', description: 'Los auriculares que usa para regularse se han roto durante el recreo.', actions_taken: '', occurred_at: stamp(3000), status: 'cerrada', resolution: 'La familia traerá unos nuevos el lunes.', created_at: stamp(2990) },
+];
+const announcements = [
+  { id: 3, title: 'Cambio en el protocolo de salidas', body: 'A partir del lunes, todas las salidas fuera del centro deberán comunicarse con 24 horas de antelación mediante una incidencia de tipo «Otra» indicando destino y horario.\n\nLa cuadrilla deberá llevar siempre el teléfono de contacto del usuario.', category: 'protocolo', pinned: 1, created_at: stamp(120), updated_at: null, author_name: 'Ana Martín', read_at: null, read_count: 3 },
+  { id: 2, title: 'Recordatorio: registro diario', body: 'Recordad registrar las intervenciones el mismo día.', category: 'recordatorio', pinned: 0, created_at: stamp(3000), updated_at: null, author_name: 'Ana Martín', read_at: stamp(2000), read_count: 6 },
+];
+
+let shift = { id: 50, user_id: 2, status: 'working', work_date: day(0), clock_in: stamp(150), clock_out: null, pauses_count: 1, paused_seconds: 900, current_pause_seconds: 0, worked_seconds: 150 * 60 - 900, note: '', closed_by_admin: false, stale: false };
+
+function clock() {
+  return { shift, today_seconds: shift ? shift.worked_seconds : 8 * 3600, week_seconds: 14 * 3600 + (shift ? shift.worked_seconds : 0), server_ts: Math.floor(Date.now() / 1000) };
+}
+
+const staff = workers.map((w, i) => {
+  const status = ['working', 'working', 'paused', 'working', 'offline', 'offline'][i];
+  const sh = status === 'offline' ? null : { ...shift, user_id: w.id, status, clock_in: stamp(100 + i * 20), worked_seconds: (100 + i * 20) * 60 - 600, current_pause_seconds: status === 'paused' ? 240 : 0 };
+  return { id: w.id, name: w.name, color: w.color, teams: teams.filter((t) => t.members.some((m) => m.id === w.id)).map((t) => t.name), status, shift: sh, today_seconds: sh ? sh.worked_seconds : (i === 4 ? 3 * 3600 : 0), online: status !== 'offline', last_seen_at: status === 'offline' ? stamp(600 * i) : stamp(1) };
+});
+
+const routes = {
+  'auth.me': (role) => ({ user: role === 'admin' ? admin : role === 'worker' ? me : null, csrf: 'x'.repeat(40), server_ts: 0 }),
+  'auth.roster': () => ({
+    admins: [{ id: admin.id, name: admin.name, color: admin.color }],
+    groups: teams.map((t) => ({ id: t.id, name: t.name, color: t.color, members: t.members })),
+    workers: workers.map((w, i) => ({ id: w.id, name: w.name, color: w.color, position: 'Técnica en Integración Social' })),
+  }),
+  'auth.pinlogin': (_, q, b) => ({ user: Number(b.user_id) === 1 ? admin : me, csrf: 'x'.repeat(40) }),
+  'auth.logout': () => ({ user: null }),
+  'auth.switch': (role) => ({ user: role === 'admin' ? admin : me }),
+  'auth.leave': () => ({ user: null }),
+  'worker.home': () => ({ clock: clock(), teams: [{ ...teams[0], has_allergies: true, has_medication: false, group_name: 'IFC+21 · 1.º' }], objectives: objectives.filter((o) => o.team_id === 1), announcement: announcements[0], unread: 1, stats: { today_interventions: 1, week_interventions: 4, evaluated: 3, avg_score: 7.81, open_incidents: 0 }, week_start: ws }),
+  'shifts.status': () => clock(),
+  'shifts.action': (_, q, b) => {
+    const now = stamp(0);
+    if (b.action === 'in') shift = { id: 51, user_id: 2, status: 'working', work_date: day(0), clock_in: now, clock_out: null, pauses_count: 0, paused_seconds: 0, current_pause_seconds: 0, worked_seconds: 0, stale: false };
+    if (b.action === 'pause') shift = { ...shift, status: 'paused', pauses_count: shift.pauses_count + 1 };
+    if (b.action === 'resume') shift = { ...shift, status: 'working' };
+    if (b.action === 'out') shift = null;
+    return clock();
+  },
+  'shifts.mine': () => ({ shifts: [{ ...shift }, { ...shift, id: 49, status: 'closed', work_date: day(-1), clock_in: `${day(-1)} 08:31:00`, clock_out: `${day(-1)} 14:02:00`, worked_seconds: 5 * 3600 + 1200 }], totals: [{ user_id: 2, worked_seconds: 9 * 3600, shifts: 2, days: 2, paused_seconds: 1800 }] }),
+  'shifts.list': () => ({ from: day(0), to: day(0), shifts: staff.filter((s) => s.shift).map((s) => ({ ...s.shift, id: s.id + 100, user_name: s.name, user_color: s.color })), totals: staff.filter((s) => s.shift).map((s) => ({ user_id: s.id, user_name: s.name, user_color: s.color, shifts: 1, days: 1, worked_seconds: s.shift.worked_seconds, paused_seconds: 600, open: 1 })) }),
+  'clients.list': (role) => clients.filter((c) => role === 'admin' || c.id === 1).map((c) => ({ id: c.id, code: c.code, name: c.name, birth_date: c.birth_date, group_name: c.group_name, active: true, has_allergies: !!c.allergies, has_medication: !!c.medication, support_summary: c.support_needs, teams: teams.filter((t) => t.client_id === c.id) })),
+  'clients.get': (_, q) => { const c = clients.find((x) => x.id === Number(q.id)) || clients[0]; return { ...c, teams: teams.filter((t) => t.client_id === c.id), objectives: objectives.filter((o) => o.client_id === c.id), recent: interventions.filter((i) => i.client_id === c.id).map((i) => ({ ...i, excerpt: i.description })) }; },
+  'teams.list': () => teams,
+  'users.list': () => [{ ...admin, active: true, teams: [], last_seen_at: stamp(0) }, ...workers.map((w, i) => ({ ...w, role: 'worker', position: 'Técnica en Integración Social', employee_code: `IS-00${i + 1}`, active: true, must_change_pin: i === 5, last_seen_at: i === 5 ? null : stamp(i * 50), teams: teams.filter((t) => t.members.some((m) => m.id === w.id)) }))],
+  'objectives.list': (role) => ({ week_start: ws, objectives: role === 'admin' ? objectives : objectives.filter((o) => o.team_id === 1) }),
+  'objectives.logs': () => [{ id: 1, progress: 60, status: 'en_curso', note: 'Ya reconoce las monedas de 1 y 2 euros.', created_at: stamp(90), user_name: 'Marta Ruiz', user_color: '#7C3AED' }],
+  'objectives.progress': (_, q, b) => ({ ...objectives.find((o) => o.id === Number(b.id)), progress: Number(b.progress) }),
+  'announcements.list': (role) => ({ items: announcements, unread: role === 'admin' ? 0 : 1, workers_total: 6 }),
+  'announcements.read': () => ({ unread: 0 }),
+  'announcements.readers': () => workers.map((w, i) => ({ ...w, read_at: i < 3 ? stamp(i * 10) : null })),
+  'interventions.list': (role, q) => {
+    let items = role === 'admin' ? interventions : interventions.filter((i) => i.user_id === 2 || i.client_id === 1);
+    if (q.eval === 'pending') items = items.filter((i) => !i.evaluation);
+    if (q.eval === 'done') items = items.filter((i) => i.evaluation);
+    if (q.type) items = items.filter((i) => i.type === q.type);
+    return { items, has_more: false, next_cursor: null };
+  },
+  'interventions.get': (_, q) => interventions.find((i) => i.id === Number(q.id)) || interventions[0],
+  'incidents.list': () => incidents,
+  'admin.live': () => ({
+    server_ts: 0,
+    kpis: { workers_total: 6, working: 3, paused: 1, online: 4, seconds_today: staff.reduce((s, x) => s + x.today_seconds, 0), interventions_today: 2, pending_evaluation: 2, open_incidents: 1, highlighted_week: 1 },
+    staff, feed: interventions, incidents: incidents.filter((i) => i.status !== 'cerrada'),
+    teams: teams.map((t) => ({ id: t.id, name: t.name, color: t.color, client_name: t.client_name, objectives: t.objectives_count, avg_progress: t.avg_progress || 0, achieved: t.id === 2 ? 1 : 0 })),
+    activity: [{ id: 1, progress: 60, status: 'en_curso', note: 'Ya reconoce las monedas.', created_at: stamp(90), user_name: 'Marta Ruiz', title: objectives[0].title, team_name: 'Cuadrilla Azul' }],
+  }),
+  'admin.report': () => ({ from: day(-11), to: day(0), generated_at: stamp(0), summary: workers.map((w, i) => ({ id: w.id, name: w.name, employee_code: `IS-00${i + 1}`, worked_seconds: 30 * 3600 - i * 3000, shifts: 8, days: 8, interventions: 10 - i, highlighted: i % 2, avg_achievement: 2.8, evaluated: 6 - i, avg_score: 7.4 - i * 0.3, incidents: i % 3, objective_updates: 5, by_type: { ocio: 2, autonomia: 4, academico: 2, conductual: 1 } })), detail: null }),
+};
+
+http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://localhost:${PORT}`);
+  const cookieRole = /mockrole=(\w+)/.exec(req.headers.cookie || '')?.[1] || 'worker';
+  if (url.pathname.endsWith('/api/index.php')) {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    let parsed = {};
+    try { parsed = JSON.parse(body || '{}'); } catch { parsed = {}; }
+    const route = url.searchParams.get('r');
+    const handler = routes[route];
+    const data = handler ? handler(cookieRole, Object.fromEntries(url.searchParams), parsed) : (req.method === 'POST' ? { id: 1, ids: [1], copied: 0 } : []);
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ ok: true, data }));
+    return;
+  }
+  const headers = {};
+  if (url.searchParams.has('as')) headers['Set-Cookie'] = `mockrole=${url.searchParams.get('as')}; Path=/`;
+  const path = normalize(join(ROOT, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname)));
+  if (!path.startsWith(normalize(ROOT))) { res.writeHead(403); res.end(); return; }
+  try {
+    const file = await readFile(path);
+    res.writeHead(200, { ...headers, 'Content-Type': MIME[extname(path)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    res.end(file);
+  } catch {
+    res.writeHead(404);
+    res.end('Not found');
+  }
+}).listen(PORT, () => console.log(`Mock en http://localhost:${PORT}/?as=worker (o ?as=admin, ?as=guest)`));

@@ -1,0 +1,13 @@
+# Credenciales del servidor: nunca al repositorio
+api/config.php
+CREDENCIALES-NO-SUBIR.txt
+
+# Datos generados en el servidor (sesiones, imágenes del diario, bloqueo del instalador)
+api/storage/*
+!api/storage/.htaccess
+
+node_modules/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
