@@ -12,12 +12,10 @@ return [
         id INT UNSIGNED NOT NULL AUTO_INCREMENT,
         role VARCHAR(10) NOT NULL DEFAULT 'worker',
         name VARCHAR(120) NOT NULL,
-        pin_hash VARCHAR(255) NOT NULL,
         position VARCHAR(120) NOT NULL DEFAULT '',
         employee_code VARCHAR(30) NOT NULL DEFAULT '',
         color VARCHAR(7) NOT NULL DEFAULT '#16A34A',
         active TINYINT(1) NOT NULL DEFAULT 1,
-        must_change_pin TINYINT(1) NOT NULL DEFAULT 0,
         last_login_at DATETIME NULL,
         last_seen_at DATETIME NULL,
         created_at DATETIME NOT NULL,
@@ -216,13 +214,4 @@ return [
         KEY idx_inc_user (user_id)
     ) $engine",
 
-    'login_attempts' => "CREATE TABLE IF NOT EXISTS login_attempts (
-        id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-        user_id INT UNSIGNED NOT NULL,
-        ip VARCHAR(45) NOT NULL DEFAULT '',
-        created_at DATETIME NOT NULL,
-        PRIMARY KEY (id),
-        KEY idx_la_user (user_id, created_at),
-        KEY idx_la_ip (ip, created_at)
-    ) $engine",
 ];

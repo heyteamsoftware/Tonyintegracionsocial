@@ -3,13 +3,13 @@ import { get, post, apiUrl, session } from '../api.js?v=2';
 import {
   esc, icon, badge, avatar, progressBar, statusPill, emptyState, skeleton, excerpt, options, modal, toast,
   confirmDialog, busy, formValues, showFormError, fmt, isoDate, addDays, weekStart, parseDate, localDateTimeValue,
-  poll, copyText, downloadUrl, debounce, LOGO,
+  poll, downloadUrl, debounce, LOGO,
   TYPES, ACHIEVEMENT, AREAS, OBJ_STATUS, ANN_CATEGORIES, INC_STATUS, INC_SEVERITY, INC_CATEGORY,
 } from '../ui.js?v=2';
 import {
   interventionCard, bindEntryClicks, openInterventionDetail, openRubric, clientProfileHTML, bindClientProfile, openSOS,
   incidentCard, announcementCard, objectiveCard, openObjectiveProgress, openObjectiveLogs, weekNavHTML,
-  openPinModal, canOfferInstall, installApp,
+  canOfferInstall, installApp,
 } from './shared.js?v=2';
 
 export const adminNav = {
@@ -508,25 +508,6 @@ async function shiftsAdmin(ctx) {
 // Plantilla
 // ---------------------------------------------------------------------------
 
-function showCredentials(list, title = 'PIN de acceso') {
-  const url = location.origin + location.pathname;
-  const text = list.map((c) => `${c.name}: PIN ${c.pin}`).join('\n') + `\n\nAcceso: ${url} → Individual`;
-  modal({
-    title,
-    backdrop: false,
-    body: `
-      <div class="stack">
-        <div class="notice notice-warning">${icon('lock')}<span>Estos PIN solo se muestran ahora. Comunícalos de forma privada: la aplicación pedirá cambiarlos en el primer acceso.</span></div>
-        ${list.map((c) => `<div class="credential"><strong>${esc(c.name)}</strong><br>PIN: ${esc(c.pin)}</div>`).join('')}
-        <p class="small muted">Acceso: ${esc(url)} → Individual → buscar el nombre</p>
-      </div>`,
-    actions: [
-      { label: 'Copiar todo', icon: 'copy', onClick: () => copyText(text) },
-      { label: 'Hecho', variant: 'primary' },
-    ],
-  });
-}
-
 function openUserForm(u, onSaved) {
   const body = `
     <form class="form-grid" novalidate>
@@ -538,10 +519,9 @@ function openUserForm(u, onSaved) {
         <div class="field"><label for="uf-pos">Puesto</label><input id="uf-pos" name="position" maxlength="120" value="${esc(u?.position || '')}" placeholder="Técnica en Integración Social"></div>
         <div class="field"><label for="uf-code">Nº de empleada / código</label><input id="uf-code" name="employee_code" maxlength="30" value="${esc(u?.employee_code || '')}"></div>
       </div>
-      <div class="field"><label for="uf-pin">${u ? 'Nuevo PIN (4 dígitos)' : 'PIN (4 dígitos)'}</label><input id="uf-pin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" name="pin" placeholder="${u ? 'Vacío = no se cambia' : 'Vacío = se genera uno provisional'}"></div>
       <p class="form-error" hidden></p>
     </form>`;
-  const m = modal({
+  modal({
     title: u ? 'Editar cuenta' : 'Nueva cuenta',
     backdrop: false,
     body,
@@ -554,10 +534,9 @@ function openUserForm(u, onSaved) {
           const v = formValues(form);
           if (!v.name.trim()) return showFormError(form, 'El nombre es obligatorio.');
           try {
-            const r = await post('users.save', { id: u?.id, ...v });
+            await post('users.save', { id: u?.id, ...v });
             toast(u ? 'Cuenta actualizada' : 'Cuenta creada', 'success');
             close();
-            if (r.generated_pin) showCredentials([{ name: v.name, pin: r.generated_pin }]);
             onSaved?.();
           } catch (e) {
             showFormError(form, e.message);
@@ -567,7 +546,6 @@ function openUserForm(u, onSaved) {
       },
     ],
   });
-  m.body.querySelector('[name=pin]').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
 }
 
 function openBulkUsers(onSaved) {
@@ -577,7 +555,7 @@ function openBulkUsers(onSaved) {
     backdrop: false,
     body: `
       <form class="form-grid" novalidate>
-        <p class="muted">Escribe un nombre y apellidos por línea. Se generará un PIN provisional de 4 dígitos para cada cuenta.</p>
+        <p class="muted">Escribe un nombre y apellidos por línea. No hace falta contraseña: entrarán eligiendo su nombre y confirmando «¿Eres…?».</p>
         <div class="field"><label for="bulk-lines">Listado</label><textarea id="bulk-lines" name="lines" rows="10" placeholder="Lucía Fernández Ruiz&#10;Marta Gil Soto"></textarea></div>
         <p class="form-error" hidden></p>
       </form>`,
@@ -592,7 +570,7 @@ function openBulkUsers(onSaved) {
             close();
             onSaved?.();
             if (r.errors.length) toast(`${r.errors.length} línea(s) con errores: ${r.errors[0]}`, 'warning', { ms: 9000 });
-            if (r.created.length) showCredentials(r.created, `${r.created.length} cuentas creadas`);
+            if (r.created.length) toast(`${r.created.length} cuenta(s) creada(s)`, 'success');
           } catch (e) {
             showFormError(form, e.message);
           }
@@ -624,11 +602,10 @@ async function staff(ctx) {
           <td><div class="person">${avatar(u.name, u.color, 'sm')}<div><strong>${esc(u.name)}</strong>${u.employee_code ? `<span>Nº ${esc(u.employee_code)}</span>` : ''}</div></div></td>
           <td>${esc(u.position)}</td>
           <td>${u.teams.map((t) => badge(t.name, 'gray')).join(' ') || '<span class="small muted">—</span>'}</td>
-          <td class="small nowrap">${u.last_seen_at ? fmt.relative(u.last_seen_at) : 'Nunca'}${u.must_change_pin ? `<br>${badge('PIN provisional', 'amber')}` : ''}</td>
+          <td class="small nowrap">${u.last_seen_at ? fmt.relative(u.last_seen_at) : 'Nunca'}</td>
           <td>${u.active ? badge('Activa', 'green') : badge('Desactivada', 'gray')}</td>
           <td class="nowrap">
             <button type="button" class="btn-icon" data-edit title="Editar" aria-label="Editar">${icon('edit')}</button>
-            <button type="button" class="btn-icon" data-reset title="Restablecer PIN" aria-label="Restablecer PIN">${icon('lock')}</button>
             ${u.id !== ctx.user.id ? `<button type="button" class="btn-icon" data-toggle title="${u.active ? 'Desactivar' : 'Reactivar'}" aria-label="${u.active ? 'Desactivar' : 'Reactivar'}">${icon(u.active ? 'x' : 'check')}</button>` : ''}
           </td>
         </tr>`).join('')}
@@ -657,15 +634,6 @@ async function staff(ctx) {
     if (!row) return;
     const u = users.find((x) => x.id === Number(row.dataset.user));
     if (e.target.closest('[data-edit]')) openUserForm(u, reload);
-    if (e.target.closest('[data-reset]')) {
-      const ok = await confirmDialog({ title: 'Restablecer PIN', message: `Se generará un PIN provisional para ${u.name}. El actual dejará de funcionar.`, confirmLabel: 'Generar PIN' });
-      if (!ok) return;
-      await busy(e.target.closest('button'), async () => {
-        const r = await post('users.reset', { id: u.id });
-        showCredentials([{ name: u.name, pin: r.generated_pin }], 'Nuevo PIN provisional');
-        reload();
-      });
-    }
     if (e.target.closest('[data-toggle]')) {
       if (u.active) {
         const ok = await confirmDialog({ title: 'Desactivar cuenta', message: `${u.name} no podrá acceder a la aplicación. Su historial se conserva.`, confirmLabel: 'Desactivar', danger: true });
@@ -1418,11 +1386,9 @@ async function moreAdmin(ctx) {
     <p class="eyebrow" style="margin:20px 4px 8px">Cuenta</p>
     <section class="card card-flush"><ul class="menu-list">
       ${canOfferInstall() ? `<li><button type="button" data-install>${icon('phoneApp')} Instalar la aplicación<span class="chev">${icon('right')}</span></button></li>` : ''}
-      <li><button type="button" data-pin>${icon('lock')} Cambiar PIN<span class="chev">${icon('right')}</span></button></li>
       <li><button type="button" class="danger" data-logout>${icon('logout')} Cerrar sesión</button></li>
     </ul></section>`;
   ctx.el.querySelector('[data-install]')?.addEventListener('click', installApp);
-  ctx.el.querySelector('[data-pin]').addEventListener('click', () => openPinModal());
   ctx.el.querySelector('[data-logout]').addEventListener('click', ctx.logout);
 }
 

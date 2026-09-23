@@ -104,32 +104,30 @@ check('Storage escribible', function () {
 db()->beginTransaction();
 try {
     $ids = [];
-    check('Crear Dirección e iniciar sesión por PIN', function () use (&$ids) {
+    check('Crear Dirección y entrar confirmando «¿Eres…?»', function () use (&$ids) {
         $ids['admin'] = insert('users', [
-            'role' => 'admin', 'name' => 'Test Dirección',
-            'pin_hash' => password_hash('1234', PASSWORD_DEFAULT), 'position' => 'Dirección / RRHH',
-            'employee_code' => '', 'color' => '#15803D', 'active' => 1, 'must_change_pin' => 0, 'created_at' => now(),
+            'role' => 'admin', 'name' => 'Test Dirección', 'position' => 'Dirección / RRHH',
+            'employee_code' => '', 'color' => '#15803D', 'active' => 1, 'created_at' => now(),
         ]);
         // La base ya puede tener otras cuentas reales: buscamos la nuestra, sin exigir que sea la única.
         $roster = call('auth.roster', [], 'GET');
         must(in_array($ids['admin'], array_column($roster['admins'], 'id'), true), 'roster sin la nueva Dirección');
-        $r = call('auth.pinlogin', ['user_id' => $ids['admin'], 'pin' => '1234'], 'POST');
-        must($r['user']['role'] === 'admin' && strlen($r['csrf']) === 40, 'login incorrecto');
+        $r = call('auth.enter', ['user_id' => $ids['admin']], 'POST');
+        must($r['user']['role'] === 'admin' && strlen($r['csrf']) === 40, 'entrada incorrecta');
         return 'uid ' . $r['user']['id'];
     });
-    check('Login con PIN erróneo', function () use (&$ids) {
-        return expect_error(function () use ($ids) { call('auth.pinlogin', ['user_id' => $ids['admin'], 'pin' => '9999'], 'POST'); }, 400);
+    check('Entrar con una cuenta inexistente', function () {
+        return expect_error(function () { call('auth.enter', ['user_id' => 999999], 'POST'); }, 404);
     });
     check('Alta de trabajadoras (individual y múltiple)', function () use (&$ids) {
         $a = call('users.save', ['name' => 'Test Uno', 'role' => 'worker'], 'POST', $ids['admin']);
-        $b = call('users.save', ['name' => 'Test Dos', 'pin' => '5566'], 'POST', $ids['admin']);
+        $b = call('users.save', ['name' => 'Test Dos'], 'POST', $ids['admin']);
         $c = call('users.bulk', ['lines' => "Test Tres\nA"], 'POST', $ids['admin']);
-        must(preg_match('/^\d{4}$/', (string)$a['generated_pin']) === 1, 'sin PIN generado');
         must(count($c['created']) === 1 && count($c['errors']) === 1, 'bulk inesperado');
         $ids['w1'] = $a['id'];
         $ids['w2'] = $b['id'];
         $ids['w3'] = $c['created'][0]['id'];
-        return "provisional {$a['generated_pin']}";
+        return "w1={$a['id']} w2={$b['id']}";
     });
     check('Permisos: trabajadora no ve la plantilla', function () use (&$ids) {
         return expect_error(function () use ($ids) { call('users.list', [], 'GET', $ids['w1']); }, 403);
@@ -182,14 +180,14 @@ try {
         must($r['status'] === 'closed' && $r['closed_by_admin'], 'no se cerró');
         return null;
     });
-    check('Grupos: login conjunto, cambio de persona activa y salida', function () use (&$ids) {
-        $p1 = call('users.save', ['name' => 'Grupo Uno', 'pin' => '1111'], 'POST', $ids['admin'])['id'];
-        $p2 = call('users.save', ['name' => 'Grupo Dos', 'pin' => '2222'], 'POST', $ids['admin'])['id'];
+    check('Grupos: entrada conjunta, cambio de persona activa y salida', function () use (&$ids) {
+        $p1 = call('users.save', ['name' => 'Grupo Uno'], 'POST', $ids['admin'])['id'];
+        $p2 = call('users.save', ['name' => 'Grupo Dos'], 'POST', $ids['admin'])['id'];
 
-        $r1 = call('auth.pinlogin', ['user_id' => $p1, 'pin' => '1111'], 'POST');
+        $r1 = call('auth.enter', ['user_id' => $p1], 'POST');
         must($r1['user']['id'] === $p1 && $r1['user']['session_mates'] === [], 'la primera entrada no debería tener compañeras');
 
-        $r2 = call('auth.pinlogin', ['user_id' => $p2, 'pin' => '2222', 'mode' => 'join'], 'POST', 'KEEP');
+        $r2 = call('auth.enter', ['user_id' => $p2, 'mode' => 'join'], 'POST', 'KEEP');
         must($r2['user']['id'] === $p1, 'la persona activa no debería cambiar al unirse otra');
         must(count($r2['user']['session_mates']) === 1 && $r2['user']['session_mates'][0]['id'] === $p2, 'no aparece la compañera recién unida');
 
@@ -265,12 +263,6 @@ try {
         call('clients.list', [], 'GET', $ids['admin']);
         call('auth.me', [], 'GET', $ids['w1']);
         return 'en turno ' . $live['kpis']['working'];
-    });
-    check('PIN: reinicio y cambio', function () use (&$ids) {
-        $u = call('users.reset', ['id' => $ids['w2']], 'POST', $ids['admin']);
-        $r = call('auth.pin', ['current' => $u['generated_pin'], 'new' => '4321'], 'POST', $ids['w2']);
-        must($r['user']['must_change_pin'] === false, 'sigue con PIN provisional');
-        return null;
     });
     check('Roster público expone grupos y trabajadoras sin datos sensibles', function () use (&$ids) {
         // La base ya puede tener otros grupos/trabajadoras reales: buscamos los nuestros entre el resto.

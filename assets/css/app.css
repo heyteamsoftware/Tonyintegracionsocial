@@ -571,33 +571,10 @@ input[type=range] { width: 100%; accent-color: var(--brand-600); height: 32px; }
 .person-card-done .icon { color: var(--green-700); }
 .person-card-done:hover { box-shadow: none; }
 
-.pin-user { display: flex; align-items: center; gap: 14px; }
-.pin-user strong { display: block; font-size: 17px; }
-.pin-user span { display: block; font-size: 13px; color: var(--muted); }
-
-.pin-dots { display: flex; gap: 16px; justify-content: center; margin: 10px 0; }
-.pin-dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border-strong); background: transparent; transition: background .15s, border-color .15s, transform .15s; }
-.pin-dot.filled { background: var(--brand-700); border-color: var(--brand-700); transform: scale(1.1); }
-.pin-dots.shake { animation: shake .4s; }
-@keyframes shake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-8px); } 40%, 60% { transform: translateX(8px); } }
-
-.pinpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; max-width: 340px; margin: 8px auto 0; }
-.pinpad button {
-  aspect-ratio: 1 / 1; width: 100%;
-  border: 1px solid var(--border-strong); border-radius: 10px;
-  border-bottom-width: 3px;
-  background: var(--surface); font-size: 30px; font-weight: 700; color: var(--text);
-  cursor: pointer; display: grid; place-items: center;
-  box-shadow: 0 1px 0 var(--border-strong);
-  transition: transform .05s, border-bottom-width .05s, margin-top .05s;
-}
-.pinpad button:active {
-  background: var(--surface-2);
-  border-bottom-width: 1px;
-  margin-top: 2px;
-}
-.pinpad.is-busy { opacity: .5; pointer-events: none; }
-.pinpad button .icon { width: 26px; height: 26px; }
+.confirm-person { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; margin: 12px 0 24px; }
+.confirm-person h2 { font-size: 22px; }
+.confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.confirm-actions .btn { min-height: 60px; font-size: 17px; }
 
 @media (min-width: 640px) {
   .group-grid, .person-grid { grid-template-columns: repeat(3, 1fr); }

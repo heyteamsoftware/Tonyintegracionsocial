@@ -578,45 +578,9 @@ export function weekNavHTML(week) {
 // Cuenta
 // ---------------------------------------------------------------------------
 
-const PIN_ATTRS = 'type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off"';
-
-export function openPinModal({ forced = false, onDone } = {}) {
-  const body = `
-    <form class="form-grid" novalidate>
-      ${forced ? `<div class="notice notice-warning">${icon('lock')}<span>Estás usando un PIN provisional. Por seguridad, crea tu propio PIN de 4 dígitos para continuar.</span></div>` : ''}
-      <div class="field"><label for="pin-cur">PIN ${forced ? 'provisional' : 'actual'}</label><input id="pin-cur" ${PIN_ATTRS} name="current"></div>
-      <div class="field"><label for="pin-new">Nuevo PIN</label><input id="pin-new" ${PIN_ATTRS} name="new"><span class="hint">4 dígitos numéricos.</span></div>
-      <div class="field"><label for="pin-rep">Repite el nuevo PIN</label><input id="pin-rep" ${PIN_ATTRS} name="repeat"></div>
-      <p class="form-error" hidden></p>
-    </form>`;
-  const actions = forced ? [] : [{ label: 'Cancelar' }];
-  actions.push({
-    label: 'Guardar PIN', variant: 'primary',
-    onClick: async ({ close, body: b }) => {
-      const form = b.querySelector('form');
-      const v = formValues(form);
-      if (!/^\d{4}$/.test(v.new)) return showFormError(form, 'El nuevo PIN debe tener 4 dígitos numéricos.');
-      if (v.new !== v.repeat) return showFormError(form, 'Los PIN nuevos no coinciden.');
-      try {
-        const r = await post('auth.pin', { current: v.current, new: v.new });
-        toast('PIN actualizado', 'success');
-        close();
-        onDone?.(r.user);
-      } catch (e) {
-        showFormError(form, e.message);
-      }
-      return undefined;
-    },
-  });
-  const m = modal({ title: forced ? 'Crea tu PIN personal' : 'Cambiar PIN', size: 'sm', body, backdrop: !forced, closable: !forced, actions });
-  m.body.querySelectorAll('input[pattern]').forEach((inp) => {
-    inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 4); });
-  });
-}
-
 /**
- * Con quién se ha entrado a la vez (acceso por Grupos): permite cambiar sin
- * PIN quién es la autora activa de lo que se registre a partir de ahora.
+ * Con quién se ha entrado a la vez (acceso por Grupos): permite cambiar al
+ * momento quién es la autora activa de lo que se registre a partir de ahora.
  */
 export function openSessionSwitcher(user, { onSwitched } = {}) {
   const all = [{ id: user.id, name: user.name, color: user.color }, ...user.session_mates];

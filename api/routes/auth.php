@@ -12,8 +12,8 @@ function route_auth_me(): array
 
 /**
  * Listado público para la pantalla de acceso (Administración / Grupos / Individual).
- * No expone PIN ni ningún dato de los usuarios IFC+21: solo nombre, color y puesto
- * del personal, para poder elegir con quién se entra antes de teclear el PIN.
+ * No expone ningún dato de los usuarios IFC+21: solo nombre, color y puesto
+ * del personal, para poder elegir con quién se entra.
  */
 function route_auth_roster(): array
 {
@@ -33,41 +33,25 @@ function route_auth_roster(): array
     return ['admins' => $admins, 'groups' => $groups, 'workers' => $workers];
 }
 
-function route_auth_pinlogin(): array
+/** Entrar: sin contraseña, basta con confirmar «¿Eres [Nombre]?». */
+function route_auth_enter(): array
 {
     require_post();
     $userId = (int)in_int('user_id', 0);
-    $pin = (string)(input()['pin'] ?? '');
-    if (!$userId || !preg_match('/^\d{4}$/', $pin)) {
-        throw new ApiError('Selecciona tu nombre e introduce el PIN de 4 dígitos.');
+    if (!$userId) {
+        throw new ApiError('Selecciona tu nombre.');
     }
     // "join": se suma a la sesión ya abierta (acceso por Grupos con varias
     // personas). Sin sesión previa no tiene sentido: se comporta como entrada normal.
     $join = in_str('mode') === 'join' && session_uids();
 
-    // Una tablet de aula comparte IP entre toda la clase: el límite fuerte va por cuenta.
-    $since = date('Y-m-d H:i:s', time() - 900);
-    $failsUser = (int)val('SELECT COUNT(*) FROM login_attempts WHERE user_id = ? AND created_at > ?', [$userId, $since]);
-    $failsIp = (int)val('SELECT COUNT(*) FROM login_attempts WHERE ip = ? AND created_at > ?', [client_ip(), $since]);
-    if ($failsUser >= 6 || $failsIp >= 100) {
-        throw new ApiError('Demasiados intentos fallidos. Espera 15 minutos antes de volver a intentarlo.', 429);
-    }
-
-    $u = row('SELECT id, pin_hash, active FROM users WHERE id = ?', [$userId]);
-    if (!$u || !password_verify($pin, $u['pin_hash'])) {
-        insert('login_attempts', ['user_id' => $userId, 'ip' => client_ip(), 'created_at' => now()]);
-        if (random_int(1, 50) === 1) {
-            q('DELETE FROM login_attempts WHERE created_at < ?', [date('Y-m-d H:i:s', time() - 86400)]);
-        }
-        throw new ApiError('El PIN no es correcto.', 400);
+    $u = row('SELECT id, active FROM users WHERE id = ?', [$userId]);
+    if (!$u) {
+        throw new ApiError('Esa cuenta ya no existe. Recarga la pantalla de acceso.', 404);
     }
     if ((int)$u['active'] !== 1) {
         throw new ApiError('Esta cuenta está desactivada. Contacta con Dirección.', 403);
     }
-    if (password_needs_rehash($u['pin_hash'], PASSWORD_DEFAULT)) {
-        q('UPDATE users SET pin_hash = ? WHERE id = ?', [password_hash($pin, PASSWORD_DEFAULT), $u['id']]);
-    }
-    q('DELETE FROM login_attempts WHERE user_id = ?', [$userId]);
     q('UPDATE users SET last_login_at = ?, last_seen_at = ? WHERE id = ?', [now(), now(), $u['id']]);
 
     if ($join) {
@@ -128,23 +112,4 @@ function route_auth_logout(): array
         session_regenerate_id(true);
     }
     return ['user' => null];
-}
-
-function route_auth_pin(): array
-{
-    require_post();
-    $u = auth();
-    $current = (string)(input()['current'] ?? '');
-    $new = (string)(input()['new'] ?? '');
-    $hash = (string)val('SELECT pin_hash FROM users WHERE id = ?', [$u['id']]);
-    if (!password_verify($current, $hash)) {
-        throw new ApiError('El PIN actual no es correcto.');
-    }
-    validate_pin($new);
-    if (hash_equals($current, $new)) {
-        throw new ApiError('El nuevo PIN debe ser distinto del actual.');
-    }
-    q('UPDATE users SET pin_hash = ?, must_change_pin = 0 WHERE id = ?', [password_hash($new, PASSWORD_DEFAULT), $u['id']]);
-    unset($GLOBALS['__user']);
-    return ['user' => current_user()];
 }

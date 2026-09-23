@@ -18,13 +18,13 @@ const day = (offset = 0) => { const x = new Date(); x.setDate(x.getDate() + offs
 const stamp = (minutesAgo = 0) => { const x = new Date(Date.now() - minutesAgo * 60000); return `${day(0).slice(0, 0)}${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())} ${pad(x.getHours())}:${pad(x.getMinutes())}:${pad(x.getSeconds())}`; };
 const weekStart = () => { const x = new Date(); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; };
 
-const admin = { id: 1, role: 'admin', name: 'Ana Martín', position: 'Dirección / RRHH', employee_code: '', color: '#15803D', must_change_pin: false };
+const admin = { id: 1, role: 'admin', name: 'Ana Martín', position: 'Dirección / RRHH', employee_code: '', color: '#15803D' };
 const workers = [
   { id: 2, name: 'Lucía Fernández', color: '#0E9384' }, { id: 3, name: 'Marta Ruiz', color: '#7C3AED' },
   { id: 4, name: 'Sara Gómez', color: '#C2410C' }, { id: 5, name: 'Paula Navarro', color: '#0369A1' },
   { id: 6, name: 'Irene Molina', color: '#15803D' }, { id: 7, name: 'Carmen Ortega', color: '#BE185D' },
 ];
-const me = { id: 2, role: 'worker', name: 'Lucía Fernández', position: 'Técnica en Integración Social', employee_code: 'IS-001', color: '#0E9384', must_change_pin: false };
+const me = { id: 2, role: 'worker', name: 'Lucía Fernández', position: 'Técnica en Integración Social', employee_code: 'IS-001', color: '#0E9384' };
 const member = (id) => { const w = workers.find((x) => x.id === id); return { id: w.id, name: w.name, color: w.color }; };
 
 const teams = [
@@ -95,7 +95,7 @@ const routes = {
     groups: teams.map((t) => ({ id: t.id, name: t.name, color: t.color, members: t.members })),
     workers: workers.map((w, i) => ({ id: w.id, name: w.name, color: w.color, position: 'Técnica en Integración Social' })),
   }),
-  'auth.pinlogin': (_, q, b) => ({ user: Number(b.user_id) === 1 ? admin : me, csrf: 'x'.repeat(40) }),
+  'auth.enter': (_, q, b) => ({ user: Number(b.user_id) === 1 ? admin : me, csrf: 'x'.repeat(40) }),
   'auth.logout': () => ({ user: null }),
   'auth.switch': (role) => ({ user: role === 'admin' ? admin : me }),
   'auth.leave': () => ({ user: null }),
@@ -114,7 +114,7 @@ const routes = {
   'clients.list': (role) => clients.filter((c) => role === 'admin' || c.id === 1).map((c) => ({ id: c.id, code: c.code, name: c.name, birth_date: c.birth_date, group_name: c.group_name, active: true, has_allergies: !!c.allergies, has_medication: !!c.medication, support_summary: c.support_needs, teams: teams.filter((t) => t.client_id === c.id) })),
   'clients.get': (_, q) => { const c = clients.find((x) => x.id === Number(q.id)) || clients[0]; return { ...c, teams: teams.filter((t) => t.client_id === c.id), objectives: objectives.filter((o) => o.client_id === c.id), recent: interventions.filter((i) => i.client_id === c.id).map((i) => ({ ...i, excerpt: i.description })) }; },
   'teams.list': () => teams,
-  'users.list': () => [{ ...admin, active: true, teams: [], last_seen_at: stamp(0) }, ...workers.map((w, i) => ({ ...w, role: 'worker', position: 'Técnica en Integración Social', employee_code: `IS-00${i + 1}`, active: true, must_change_pin: i === 5, last_seen_at: i === 5 ? null : stamp(i * 50), teams: teams.filter((t) => t.members.some((m) => m.id === w.id)) }))],
+  'users.list': () => [{ ...admin, active: true, teams: [], last_seen_at: stamp(0) }, ...workers.map((w, i) => ({ ...w, role: 'worker', position: 'Técnica en Integración Social', employee_code: `IS-00${i + 1}`, active: true, last_seen_at: i === 5 ? null : stamp(i * 50), teams: teams.filter((t) => t.members.some((m) => m.id === w.id)) }))],
   'objectives.list': (role) => ({ week_start: ws, objectives: role === 'admin' ? objectives : objectives.filter((o) => o.team_id === 1) }),
   'objectives.logs': () => [{ id: 1, progress: 60, status: 'en_curso', note: 'Ya reconoce las monedas de 1 y 2 euros.', created_at: stamp(90), user_name: 'Marta Ruiz', user_color: '#7C3AED' }],
   'objectives.progress': (_, q, b) => ({ ...objectives.find((o) => o.id === Number(b.id)), progress: Number(b.progress) }),

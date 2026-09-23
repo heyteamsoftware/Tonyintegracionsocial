@@ -1,6 +1,6 @@
 // Pantalla de acceso: Administración / Grupos (tablet compartida) / Individual.
-// Todo el acceso es por selección de nombre (sin escribir nada, salvo el PIN
-// y la búsqueda en modo Individual) + PIN numérico de 4 dígitos.
+// Todo el acceso es por selección de nombre y una confirmación («¿Eres…?»),
+// sin contraseñas: es una simulación de entorno laboral en un aula.
 import { get, post } from '../api.js?v=2';
 import { esc, icon, avatar, LOGO, toast } from '../ui.js?v=2';
 
@@ -8,15 +8,14 @@ const LAST_GROUP_KEY = 'is-last-group';
 
 export function renderLogin(root, { onLogin }) {
   let roster = null;
-  let step = 'home'; // home | admin-list | group-list | group-members | individual-list | group-join | pin
+  let step = 'home'; // home | admin-list | group-list | group-members | individual-list | group-join | confirm
   const stack = [];
   let group = null;
   let target = null;
-  let pin = '';
   let busy = false;
   let flow = 'single'; // 'single' | 'group' (primera persona del grupo) | 'group-add' (se suma)
-  let groupUsers = []; // {id,name,color} ya autenticados en un login por Grupos
-  let groupLoginData = null; // última respuesta de auth.pinlogin del grupo (siempre trae a quien está activa, con las compañeras al día)
+  let groupUsers = []; // {id,name,color} ya confirmados en un acceso por Grupos
+  let groupLoginData = null; // última respuesta de auth.enter del grupo (siempre trae a quien está activa, con las compañeras al día)
 
   root.innerHTML = `
     <div class="login">
@@ -55,7 +54,6 @@ export function renderLogin(root, { onLogin }) {
 
   function back() {
     step = stack.pop() || 'home';
-    pin = '';
     render();
   }
 
@@ -65,13 +63,11 @@ export function renderLogin(root, { onLogin }) {
 
   function selectTarget(u, nextFlow = 'single') {
     target = u;
-    pin = '';
     flow = nextFlow;
-    goto('pin');
+    goto('confirm');
   }
 
   function render() {
-    document.removeEventListener('keydown', onKeydownPin);
     if (step === 'home') renderHome();
     else if (step === 'admin-list') {
       renderPeople(roster.admins, { title: 'Dirección / RRHH', subtitle: 'Selecciona tu nombre', onPick: (u) => selectTarget(u, 'single') });
@@ -87,7 +83,7 @@ export function renderLogin(root, { onLogin }) {
     } else if (step === 'individual-list') {
       renderPeople(roster.workers, { title: 'Acceso individual', subtitle: 'Busca y selecciona tu nombre', searchable: true, onPick: (u) => selectTarget(u, 'single') });
     } else if (step === 'group-join') renderGroupJoin();
-    else if (step === 'pin') renderPin();
+    else if (step === 'confirm') renderConfirm();
   }
 
   function renderHome() {
@@ -230,54 +226,34 @@ export function renderLogin(root, { onLogin }) {
     render();
   }
 
-  function renderPin() {
+  function renderConfirm() {
     busy = false;
     panel.innerHTML = `
-      ${backButton('Cambiar de usuario')}
-      <div class="pin-user">${avatar(target.name, target.color, 'lg')}<div><strong>${esc(target.name)}</strong><span>Introduce tu PIN de 4 dígitos</span></div></div>
-      <div class="pin-dots" data-dots></div>
-      <p class="form-error" data-pin-error hidden></p>
-      <div class="pinpad" data-pad>
-        ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-digit="${n}">${n}</button>`).join('')}
-        <button type="button" data-clear aria-label="Borrar todo">${icon('x')}</button>
-        <button type="button" data-digit="0">0</button>
-        <button type="button" data-back-digit aria-label="Borrar último dígito">⌫</button>
+      ${backButton(flow === 'group-add' ? 'Cambiar de usuario' : 'Elegir otro nombre')}
+      <div class="confirm-person">
+        ${avatar(target.name, target.color, 'xl')}
+        <h2>¿Eres ${esc(target.name)}?</h2>
+      </div>
+      <p class="form-error" data-confirm-error hidden></p>
+      <div class="confirm-actions">
+        <button type="button" class="btn btn-secondary btn-lg" data-no>${icon('x')} Salir</button>
+        <button type="button" class="btn btn-primary btn-lg" data-yes>${icon('check')} Entrar</button>
       </div>`;
 
     panel.querySelector('[data-back]').addEventListener('click', back);
-    paintDots();
-    panel.querySelectorAll('[data-digit]').forEach((b) => b.addEventListener('click', () => addDigit(b.dataset.digit)));
-    panel.querySelector('[data-clear]').addEventListener('click', () => { pin = ''; paintDots(); });
-    panel.querySelector('[data-back-digit]').addEventListener('click', () => { pin = pin.slice(0, -1); paintDots(); });
-    document.addEventListener('keydown', onKeydownPin);
+    panel.querySelector('[data-no]').addEventListener('click', back);
+    panel.querySelector('[data-yes]').addEventListener('click', confirmEnter);
   }
 
-  function onKeydownPin(e) {
-    if (step !== 'pin' || busy) return;
-    if (/^[0-9]$/.test(e.key)) addDigit(e.key);
-    else if (e.key === 'Backspace') { pin = pin.slice(0, -1); paintDots(); }
-  }
-
-  function paintDots() {
-    const dots = panel.querySelector('[data-dots]');
-    if (!dots) return;
-    dots.innerHTML = Array.from({ length: 4 }, (_, i) => `<span class="pin-dot ${i < pin.length ? 'filled' : ''}"></span>`).join('');
-  }
-
-  function addDigit(d) {
-    if (busy || pin.length >= 4) return;
-    pin += d;
-    paintDots();
-    if (pin.length === 4) attemptLogin();
-  }
-
-  async function attemptLogin() {
+  async function confirmEnter() {
+    if (busy) return;
     busy = true;
-    panel.querySelector('[data-pad]')?.classList.add('is-busy');
-    const errEl = panel.querySelector('[data-pin-error]');
+    const yesBtn = panel.querySelector('[data-yes]');
+    yesBtn?.classList.add('is-busy');
+    const errEl = panel.querySelector('[data-confirm-error]');
     if (errEl) errEl.hidden = true;
     try {
-      const data = await post('auth.pinlogin', { user_id: target.id, pin, mode: flow === 'group-add' ? 'join' : '' });
+      const data = await post('auth.enter', { user_id: target.id, mode: flow === 'group-add' ? 'join' : '' });
       if (flow === 'group') {
         groupLoginData = data;
         groupUsers = [{ id: target.id, name: target.name, color: target.color }];
@@ -289,17 +265,11 @@ export function renderLogin(root, { onLogin }) {
         groupUsers = [...groupUsers, { id: target.id, name: target.name, color: target.color }];
         goto('group-join');
       } else {
-        document.removeEventListener('keydown', onKeydownPin);
         onLogin(data);
       }
     } catch (e) {
       busy = false;
-      pin = '';
-      paintDots();
-      panel.querySelector('[data-pad]')?.classList.remove('is-busy');
-      const dots = panel.querySelector('[data-dots]');
-      dots?.classList.add('shake');
-      setTimeout(() => dots?.classList.remove('shake'), 400);
+      yesBtn?.classList.remove('is-busy');
       if (errEl) { errEl.textContent = e.message; errEl.hidden = false; }
       else toast(e.message, 'error');
     }

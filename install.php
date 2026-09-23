@@ -51,92 +51,47 @@ if (!$installed && $dbOk) {
     }
 }
 
-function seed_demo(int $adminId): array
+/** Alumnado real de 1.º de Integración Social (las «trabajadoras» de la simulación). */
+const STUDENTS = [
+    'Alba María Arce Hernández',
+    'Taidia Barreto Cruz',
+    'Dickson Benson Carmona',
+    'Michell Castañeda Gaitan',
+    'Airon Derek Fontanillo Rosario',
+    'Marta Freissinier Barrameda',
+    'Paula del Pino García Bolaños',
+    'Ariadna Gómez Fernández',
+    'María González Melián',
+    'Candela Jorge Rodríguez',
+    'Ainara Luján Vázquez',
+    'Romeo Mera Sánchez',
+    'Dirk Morales Janssen',
+    'Carla Naranjo Rodríguez',
+    'Daniel Nieto Martín',
+    "Victoria Yvonne O'Shanahan Chanque",
+    'Inés Pérez Trujillo',
+    'Anxelicna Quesada Medina',
+    'Camila Robles Gaitán',
+    'Lucía Romero Perdomo',
+    'Aisha Roque del Rosario',
+    'Cristina del Carmen Sánchez Plaza',
+    'Elena Santana Parra',
+    'Yurima Socorro Melián',
+    'Evelyn Suárez Álamo',
+    'Brenda Maria Ventura Camino',
+];
+
+function seed_students(int $adminId): array
 {
     $now = now();
-    $clients = [
-        [
-            'code' => 'IFC-01', 'name' => 'Álex R. (ficticio)', 'birth_date' => '2004-03-15', 'group_name' => 'IFC+21 · 1.º',
-            'general_info' => "Joven de 22 años. Le gusta seguir una rutina estable y anticipar los cambios con antelación.\nParticipa con agrado en actividades de grupo pequeño.",
-            'communication' => 'Lenguaje oral funcional con frases cortas. Comprende mejor las instrucciones con apoyo visual (pictogramas o fotos). Conviene hablarle de frente y comprobar que ha entendido.',
-            'interests' => 'Música, fútbol y el transporte (trenes y autobuses).',
-            'support_needs' => "Apoyo intermitente en el uso del dinero y en desplazamientos por zonas nuevas.\nNecesita anticipación ante cambios de horario.",
-            'allergies' => 'Frutos secos (reacción moderada).', 'medication' => '', 'health_notes' => '',
-            'emergency_contact' => "Familia (madre): 600 000 001\nTutor del grupo: 900 000 000",
-            'crisis_signs' => "Se tapa los oídos\nRepite preguntas sobre el horario\nSe balancea",
-            'crisis_triggers' => "Ruidos fuertes o repentinos\nCambios de planes sin avisar",
-            'crisis_protocol' => "Hablarle con calma, con frases cortas y en tono bajo\nAcompañarle a un espacio tranquilo\nOfrecerle sus auriculares\nAnticiparle con la agenda visual lo que va a pasar\nAvisar al profesorado responsable",
-            'crisis_avoid' => "Gritar o hablarle varias personas a la vez\nTocarle sin avisar",
-        ],
-        [
-            'code' => 'IFC-02', 'name' => 'Nerea C. (ficticio)', 'birth_date' => '2003-11-02', 'group_name' => 'IFC+21 · 1.º',
-            'general_info' => 'Joven de 22 años, sociable y participativa. Muestra interés por aprender tareas de la vida diaria.',
-            'communication' => 'Se comunica oralmente con fluidez. A veces le cuesta respetar el turno de palabra.',
-            'interests' => 'Cocina, manualidades y baile.',
-            'support_needs' => "Apoyo en habilidades sociales (turno de palabra, espacio personal).\nApoyo en la gestión del tiempo.",
-            'allergies' => '', 'medication' => 'Antiepiléptico por la mañana (lo administra la familia en casa).',
-            'health_notes' => 'Epilepsia controlada. Ante una crisis convulsiva, seguir el protocolo y llamar al 112 si dura más de 5 minutos.',
-            'emergency_contact' => 'Familia (padre): 600 000 002',
-            'crisis_signs' => "Mirada fija y ausente\nMovimientos repetitivos de la mano",
-            'crisis_triggers' => "Falta de sueño\nLuces parpadeantes",
-            'crisis_protocol' => "Mantener la calma y anotar la hora de inicio\nApartar objetos con los que pueda golpearse\nColocar algo blando bajo la cabeza\nNo sujetarla ni introducir nada en la boca\nCuando cese, colocarla de lado (posición lateral de seguridad)\nSi dura más de 5 minutos o se repite, llamar al 112\nAvisar al profesorado y a la familia",
-            'crisis_avoid' => "Sujetarla durante la crisis\nDarle agua o comida hasta que esté totalmente consciente",
-        ],
-        [
-            'code' => 'IFC-03', 'name' => 'Hugo B. (ficticio)', 'birth_date' => '2005-06-21', 'group_name' => 'IFC+21 · 2.º',
-            'general_info' => 'Joven de 21 años, tranquilo y observador. Prefiere actividades individuales o en pareja.',
-            'communication' => 'Poco lenguaje oral espontáneo; responde mejor a preguntas cerradas. Usa gestos para pedir ayuda.',
-            'interests' => 'Videojuegos, dibujo y animales.',
-            'support_needs' => "Apoyo extenso para iniciar interacciones.\nApoyo en la planificación de actividades de ocio.",
-            'allergies' => '', 'medication' => '', 'health_notes' => '',
-            'emergency_contact' => 'Familia (madre): 600 000 003',
-            'crisis_signs' => "Se aísla y deja de responder\nSe muerde la manga",
-            'crisis_triggers' => "Esperas largas\nSentirse observado por desconocidos",
-            'crisis_protocol' => "Darle espacio sin dejarle solo\nOfrecerle una tarea sencilla de su interés\nUsar frases muy cortas y darle tiempo para responder\nAvisar al profesorado responsable",
-            'crisis_avoid' => "Insistir en que hable\nObligarle a mirar a los ojos",
-        ],
-    ];
-    $clientIds = [];
-    foreach ($clients as $c) {
-        $clientIds[] = insert('clients', $c + ['active' => 1, 'created_at' => $now]);
-    }
-
-    $names = ['Lucía Fernández', 'Marta Ruiz', 'Sara Gómez', 'Paula Navarro', 'Irene Molina', 'Carmen Ortega'];
-    $credentials = [];
-    $workerIds = [];
-    foreach ($names as $i => $name) {
-        $pin = generate_pin();
-        $workerIds[] = insert('users', [
+    $created = [];
+    foreach (STUDENTS as $i => $name) {
+        $id = insert('users', [
             'role' => 'worker', 'name' => $name,
-            'pin_hash' => password_hash($pin, PASSWORD_DEFAULT),
             'position' => 'Técnica en Integración Social', 'employee_code' => sprintf('IS-%03d', $i + 1),
-            'color' => USER_COLORS[($i + 1) % count(USER_COLORS)], 'active' => 1, 'must_change_pin' => 1, 'created_at' => $now,
+            'color' => USER_COLORS[$i % count(USER_COLORS)], 'active' => 1, 'created_at' => $now,
         ]);
-        $credentials[] = ['name' => $name, 'pin' => $pin];
-    }
-
-    $teams = [
-        ['Cuadrilla Azul', '#1463B3', 0, [0, 1]],
-        ['Cuadrilla Verde', '#0E9384', 1, [2, 3]],
-        ['Cuadrilla Violeta', '#7C3AED', 2, [4, 5]],
-    ];
-    $objectives = [
-        [['autonomia', 'Trabajar el uso del dinero en compras sencillas', 'Paga en la cafetería con monedas y comprueba el cambio con ayuda.'], ['comunicacion', 'Fomentar el contacto visual durante la conversación', 'Mantiene la mirada al saludar y al responder preguntas sencillas.']],
-        [['social', 'Respetar el turno de palabra en grupo', 'Espera su turno en la asamblea con una señal visual como apoyo.'], ['autonomia', 'Preparar una receta sencilla siguiendo pasos', 'Sigue una receta con pictogramas de 4 pasos.']],
-        [['comunicacion', 'Pedir ayuda de forma adecuada', 'Utiliza un gesto o una palabra acordada para pedir ayuda.'], ['ocio', 'Planificar una actividad de ocio en la agenda', 'Elige entre dos opciones y la anota en su agenda semanal.']],
-    ];
-    $ws = week_start();
-    foreach ($teams as $i => [$name, $color, $clientIdx, $members]) {
-        $teamId = insert('teams', ['name' => $name, 'client_id' => $clientIds[$clientIdx], 'color' => $color, 'active' => 1, 'created_at' => $now]);
-        foreach ($members as $m) {
-            q('INSERT INTO team_members (team_id, user_id) VALUES (?, ?)', [$teamId, $workerIds[$m]]);
-        }
-        foreach ($objectives[$i] as [$area, $title, $desc]) {
-            insert('objectives', [
-                'team_id' => $teamId, 'area' => $area, 'title' => $title, 'description' => $desc, 'week_start' => $ws,
-                'progress' => 0, 'status' => 'pendiente', 'created_by' => $adminId, 'created_at' => $now,
-            ]);
-        }
+        $created[] = ['id' => $id, 'name' => $name];
     }
 
     $annId = insert('announcements', [
@@ -146,7 +101,7 @@ function seed_demo(int $adminId): array
     ]);
     q('INSERT INTO announcement_reads (announcement_id, user_id, read_at) VALUES (?, ?, ?)', [$annId, $adminId, $now]);
 
-    return $credentials;
+    return $created;
 }
 
 if (!$installed && $dbOk && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
@@ -156,13 +111,8 @@ if (!$installed && $dbOk && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             throw new ApiError('La clave de instalación no es correcta.');
         }
         $name = trim((string)($_POST['name'] ?? ''));
-        $pin = (string)($_POST['pin'] ?? '');
         if ($name === '') {
             throw new ApiError('Indica el nombre de la persona responsable.');
-        }
-        validate_pin($pin);
-        if ($pin !== (string)($_POST['pin2'] ?? '')) {
-            throw new ApiError('Los PIN no coinciden.');
         }
 
         foreach (require API_DIR . '/lib/schema.php' as $sql) {
@@ -172,19 +122,18 @@ if (!$installed && $dbOk && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             throw new ApiError('Ya existe una cuenta de Dirección: la aplicación ya estaba instalada.');
         }
 
-        $credentials = tx(function () use ($name, $pin) {
+        $students = tx(function () use ($name) {
             $adminId = insert('users', [
                 'role' => 'admin', 'name' => $name,
-                'pin_hash' => password_hash($pin, PASSWORD_DEFAULT),
                 'position' => 'Dirección / RRHH', 'employee_code' => '', 'color' => '#15803D',
-                'active' => 1, 'must_change_pin' => 0, 'created_at' => now(),
+                'active' => 1, 'created_at' => now(),
             ]);
-            return !empty($_POST['demo']) ? seed_demo($adminId) : [];
+            return !empty($_POST['students']) ? seed_students($adminId) : [];
         });
 
         @file_put_contents($lock, date('c'));
         $installed = true;
-        $done = ['name' => $name, 'demo' => $credentials];
+        $done = ['name' => $name, 'students' => $students];
     } catch (ApiError $e) {
         $error = $e->getMessage();
     } catch (Throwable $e) {
@@ -238,15 +187,15 @@ $h = function ($v): string { return htmlspecialchars((string)$v, ENT_QUOTES, 'UT
 <main>
 <?php if ($done): ?>
   <section class="card">
-    <div class="success"><strong>Instalación completada.</strong> La cuenta de Dirección <strong><?= $h($done['name']) ?></strong> ya puede iniciar sesión (Administración → <?= $h($done['name']) ?> → PIN).</div>
-    <?php if ($done['demo']): ?>
-      <h2>Cuentas de demostración</h2>
-      <p class="hint">Se han creado 3 usuarios IFC+21 ficticios, 3 cuadrillas con objetivos de esta semana y 6 trabajadoras de prueba. Copia estos PIN ahora: no se volverán a mostrar (se pedirá cambiarlos al entrar, desde Individual → nombre → PIN).</p>
+    <div class="success"><strong>Instalación completada.</strong> La cuenta de Dirección <strong><?= $h($done['name']) ?></strong> ya puede entrar (Administración → <?= $h($done['name']) ?> → «¿Eres…?» → Entrar).</div>
+    <?php if ($done['students']): ?>
+      <h2>Alumnado dado de alta (<?= count($done['students']) ?>)</h2>
+      <p class="hint">Entrarán por Individual (o por Grupos, si les asignas una cuadrilla), eligiendo su nombre y confirmando. No necesitan contraseña.</p>
       <div class="table"><table>
-        <thead><tr><th>Trabajadora</th><th>PIN provisional</th></tr></thead>
+        <thead><tr><th>Nombre</th></tr></thead>
         <tbody>
-        <?php foreach ($done['demo'] as $c): ?>
-          <tr><td><?= $h($c['name']) ?></td><td><code><?= $h($c['pin']) ?></code></td></tr>
+        <?php foreach ($done['students'] as $c): ?>
+          <tr><td><?= $h($c['name']) ?></td></tr>
         <?php endforeach; ?>
         </tbody>
       </table></div>
@@ -280,15 +229,10 @@ $h = function ($v): string { return htmlspecialchars((string)$v, ENT_QUOTES, 'UT
 
       <label for="name">Nombre y apellidos</label>
       <input type="text" id="name" name="name" value="<?= $h($_POST['name'] ?? '') ?>" required>
-      <p class="hint">En la pantalla de acceso se mostrará solo tu nombre; el PIN es lo que te identifica.</p>
+      <p class="hint">En la pantalla de acceso entrarás por Administración, eligiendo tu nombre y confirmando «¿Eres…?». No hace falta contraseña.</p>
 
-      <label for="pin">PIN (4 dígitos)</label>
-      <input type="password" id="pin" name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required>
-      <label for="pin2">Repite el PIN</label>
-      <input type="password" id="pin2" name="pin2" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required>
-
-      <label class="check"><input type="checkbox" name="demo" value="1" <?= !empty($_POST['demo']) || $_SERVER['REQUEST_METHOD'] !== 'POST' ? 'checked' : '' ?>>
-        <span>Crear datos de demostración (usuarios IFC+21 ficticios, cuadrillas, objetivos y 6 trabajadoras de prueba)</span></label>
+      <label class="check"><input type="checkbox" name="students" value="1" <?= !empty($_POST['students']) || $_SERVER['REQUEST_METHOD'] !== 'POST' ? 'checked' : '' ?>>
+        <span>Dar de alta al alumnado de 1.º de Integración Social (26 cuentas)</span></label>
 
       <button type="submit">Instalar la aplicación</button>
     </form>

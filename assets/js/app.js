@@ -4,7 +4,7 @@ import { $, $$, esc, icon, avatar, avatarStack, toast, LOGO, skeleton, emptyStat
 import { renderLogin } from './views/login.js?v=2';
 import { workerRoutes, workerNav } from './views/worker.js?v=2';
 import { adminRoutes, adminNav } from './views/admin.js?v=2';
-import { openPinModal, openSessionSwitcher } from './views/shared.js?v=2';
+import { openSessionSwitcher } from './views/shared.js?v=2';
 
 const root = document.getElementById('app');
 let routes = [];
@@ -149,10 +149,6 @@ function startApp(fresh) {
     history.replaceState(null, '', '#' + routes[0].path);
   }
   route();
-
-  if (u.must_change_pin) {
-    openPinModal({ forced: true, onDone: (user) => { session.user = user; } });
-  }
 }
 
 async function logout() {

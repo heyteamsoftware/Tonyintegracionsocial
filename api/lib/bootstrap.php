@@ -416,7 +416,7 @@ function current_user(): ?array
     if (isset($GLOBALS['__user']) && $GLOBALS['__user']['id'] === $uid) {
         return $GLOBALS['__user'];
     }
-    $u = row('SELECT id, role, name, position, employee_code, color, must_change_pin FROM users WHERE id = ? AND active = 1', [$uid]);
+    $u = row('SELECT id, role, name, position, employee_code, color FROM users WHERE id = ? AND active = 1', [$uid]);
     if (!$u) {
         // La cuenta activa ya no es válida (p. ej. desactivada entre medias):
         // la quitamos de la sesión y probamos con quien quede, si queda alguien.
@@ -424,7 +424,6 @@ function current_user(): ?array
         return current_user();
     }
     $u['id'] = (int)$u['id'];
-    $u['must_change_pin'] = (bool)$u['must_change_pin'];
 
     $mateIds = array_diff(session_uids(), [$uid]);
     $u['session_mates'] = $mateIds
@@ -477,19 +476,6 @@ function check_csrf(): void
     if ($sent === '' || !hash_equals((string)($_SESSION['csrf'] ?? ''), $sent)) {
         throw new ApiError('Token de seguridad no válido. Recarga la aplicación.', 419);
     }
-}
-
-function validate_pin(string $pin): void
-{
-    if (!preg_match('/^\d{4}$/', $pin)) {
-        throw new ApiError('El PIN debe tener exactamente 4 dígitos numéricos.');
-    }
-}
-
-/** PIN provisional de 4 dígitos (con ceros a la izquierda si hace falta). */
-function generate_pin(): string
-{
-    return str_pad((string)random_int(0, 9999), 4, '0', STR_PAD_LEFT);
 }
 
 function worker_team_ids(int $uid): array
@@ -586,7 +572,7 @@ function send_file(string $path): void
 // Enrutado
 // ---------------------------------------------------------------------------
 
-const CSRF_EXEMPT = ['auth.pinlogin', 'auth.logout'];
+const CSRF_EXEMPT = ['auth.enter', 'auth.logout'];
 
 function dispatch(string $route)
 {

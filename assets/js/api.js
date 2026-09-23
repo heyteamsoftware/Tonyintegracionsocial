@@ -79,7 +79,7 @@ export async function api(route, { method = 'GET', params, body, form, retried =
       session.csrf = me.csrf;
       if (me.user) return api(route, { method, params, body, form, retried: true });
     }
-    if (res.status === 401 && route !== 'auth.pinlogin') unauthorizedHandler?.();
+    if (res.status === 401 && route !== 'auth.enter') unauthorizedHandler?.();
     throw new ApiError(json.error || 'Ha ocurrido un error.', res.status);
   }
   return json.data;

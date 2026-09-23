@@ -8,7 +8,7 @@ import {
 import {
   interventionCard, bindEntryClicks, openInterventionDetail, clientProfileHTML, bindClientProfile, openSOS,
   openIncidentForm, incidentCard, announcementCard, objectiveCard, openObjectiveProgress, openObjectiveLogs,
-  weekNavHTML, openPinModal, canOfferInstall, installApp,
+  weekNavHTML, canOfferInstall, installApp,
 } from './shared.js?v=2';
 
 export const workerNav = {
@@ -791,14 +791,12 @@ async function more(ctx) {
     <section class="card card-flush" style="margin-top:14px">
       <ul class="menu-list">
         ${canOfferInstall() ? `<li><button type="button" data-install>${icon('phoneApp')} Instalar la aplicación en este dispositivo<span class="chev">${icon('right')}</span></button></li>` : ''}
-        <li><button type="button" data-pin>${icon('lock')} Cambiar PIN<span class="chev">${icon('right')}</span></button></li>
         <li><button type="button" class="danger" data-logout>${icon('logout')} Cerrar sesión</button></li>
       </ul>
     </section>
     <p class="small muted" style="text-align:center;margin-top:20px">Integración Social · Aplicación de trabajo<br>La información de esta aplicación es confidencial.</p>`;
 
   ctx.el.querySelector('[data-install]')?.addEventListener('click', installApp);
-  ctx.el.querySelector('[data-pin]').addEventListener('click', () => openPinModal());
   ctx.el.querySelector('[data-logout]').addEventListener('click', ctx.logout);
 }
 
