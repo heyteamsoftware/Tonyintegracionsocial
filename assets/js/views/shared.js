@@ -4,7 +4,33 @@ import {
   esc, nl2br, icon, badge, avatar, typeChip, progressBar, emptyState, skeleton, excerpt, options, linkifyPhones,
   modal, toast, confirmDialog, busy, formValues, showFormError, bindTabs, fmt, scoreClass, weekStart, addDays, localDateTimeValue,
   ACHIEVEMENT, AREAS, OBJ_STATUS, ANN_CATEGORIES, INC_SEVERITY, INC_CATEGORY, INC_STATUS, RUBRIC, LEVEL_NAMES,
+  getTheme, setTheme,
 } from '../ui.js?v=2';
+
+// ---------------------------------------------------------------------------
+// Preferencias (tema)
+// ---------------------------------------------------------------------------
+
+/** Fila de menú con el interruptor de modo oscuro; llama bindThemeToggle() tras insertarla. */
+export function themeToggleItem() {
+  const dark = getTheme() === 'dark';
+  return `
+    <li>
+      <label class="switch" style="padding:12px 16px" data-theme-toggle>
+        ${icon(dark ? 'moon' : 'sun')}
+        <span style="flex:1">Modo oscuro</span>
+        <input type="checkbox" ${dark ? 'checked' : ''} aria-label="Activar modo oscuro">
+      </label>
+    </li>`;
+}
+
+export function bindThemeToggle(root) {
+  root.querySelector('[data-theme-toggle] input')?.addEventListener('change', (e) => {
+    setTheme(e.target.checked ? 'dark' : 'light');
+    const ic = e.target.closest('label').querySelector('.icon');
+    ic?.replaceWith(document.createRange().createContextualFragment(icon(e.target.checked ? 'moon' : 'sun')).firstChild);
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Diario de intervenciones
@@ -621,6 +647,85 @@ export function openSessionSwitcher(user, { onSwitched } = {}) {
     m.close();
     onSwitched?.(r.user);
   });
+}
+
+// ---------------------------------------------------------------------------
+// Búsqueda global
+// ---------------------------------------------------------------------------
+
+/** Un usuario IFC+21, trabajadora o cuadrilla que puede tocarse para navegar a su ficha. */
+function searchRow(name, sub, color, onClick) {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'list-item search-row';
+  el.innerHTML = `${avatar(name, color, 'sm')}<div class="list-item-body"><div class="list-item-title">${esc(name)}</div>${sub ? `<div class="list-item-sub">${esc(sub)}</div>` : ''}</div>${icon('right')}`;
+  el.addEventListener('click', onClick);
+  return el;
+}
+
+export async function openGlobalSearch(ctx) {
+  const isAdmin = ctx.user.role === 'admin';
+  const m = modal({
+    title: 'Buscar',
+    size: 'lg',
+    body: `
+      <input class="input" type="search" placeholder="Nombre de una alumna o de un usuario IFC+21…" data-gs-input autocomplete="off" aria-label="Buscar">
+      <div data-gs-results style="margin-top:14px">${skeleton([48, 48, 48])}</div>`,
+    actions: [{ label: 'Cerrar' }],
+  });
+  const input = m.body.querySelector('[data-gs-input]');
+  const results = m.body.querySelector('[data-gs-results]');
+
+  let clients = [];
+  let workers = [];
+  let teams = [];
+  try {
+    const loads = [get('clients.list')];
+    if (isAdmin) loads.push(get('users.list'), get('teams.list'));
+    const loaded = await Promise.all(loads);
+    clients = loaded[0];
+    if (isAdmin) {
+      workers = loaded[1].filter((u) => u.role === 'worker');
+      teams = loaded[2];
+    }
+  } catch (e) {
+    results.innerHTML = `<p class="form-error">${esc(e.message)}</p>`;
+    return;
+  }
+  if (!m.el.isConnected) return; // se cerró mientras cargaba
+
+  const render = (q) => {
+    const n = q.trim().toLowerCase();
+    const match = (list) => (n ? list.filter((x) => x.name.toLowerCase().includes(n)) : list).slice(0, 8);
+    const mc = match(clients);
+    const mw = isAdmin ? match(workers) : [];
+    const mt = isAdmin ? match(teams) : [];
+
+    if (!mc.length && !mw.length && !mt.length) {
+      results.innerHTML = emptyState({ icon: 'search', title: 'Sin resultados', text: 'Prueba con otro nombre.' });
+      return;
+    }
+    results.innerHTML = '';
+    const addSection = (title, rows) => {
+      if (!rows.length) return;
+      const h = document.createElement('p');
+      h.className = 'eyebrow';
+      h.style.margin = '14px 4px 4px';
+      h.textContent = title;
+      results.appendChild(h);
+      const wrap = document.createElement('div');
+      wrap.className = 'list';
+      rows.forEach((r) => wrap.appendChild(r));
+      results.appendChild(wrap);
+    };
+    addSection('Usuarios IFC+21', mc.map((c) => searchRow(c.name, c.code, '#0B7A6E', () => { m.close(); ctx.navigate(`/usuarios/${c.id}`); })));
+    addSection('Trabajadoras', mw.map((w) => searchRow(w.name, w.position, w.color, () => { m.close(); ctx.navigate(`/plantilla?q=${encodeURIComponent(w.name)}`); })));
+    addSection('Cuadrillas', mt.map((t) => searchRow(t.name, t.client_name, t.color, () => { m.close(); ctx.navigate('/cuadrillas'); })));
+  };
+
+  input.addEventListener('input', () => render(input.value));
+  render('');
+  setTimeout(() => input.focus(), 60);
 }
 
 export function canOfferInstall() {

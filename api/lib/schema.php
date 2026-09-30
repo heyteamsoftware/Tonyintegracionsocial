@@ -15,6 +15,7 @@ return [
         position VARCHAR(120) NOT NULL DEFAULT '',
         employee_code VARCHAR(30) NOT NULL DEFAULT '',
         color VARCHAR(7) NOT NULL DEFAULT '#16A34A',
+        academic_year VARCHAR(9) NOT NULL DEFAULT '',
         active TINYINT(1) NOT NULL DEFAULT 1,
         last_login_at DATETIME NULL,
         last_seen_at DATETIME NULL,

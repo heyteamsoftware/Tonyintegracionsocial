@@ -264,6 +264,23 @@ try {
         call('auth.me', [], 'GET', $ids['w1']);
         return 'en turno ' . $live['kpis']['working'];
     });
+    check('Curso académico: se asigna solo y aparece en el listado', function () use (&$ids) {
+        $year = current_academic_year();
+        $list = call('users.list', [], 'GET', $ids['admin']);
+        $w1 = array_values(array_filter($list, function ($u) use ($ids) { return $u['id'] === $ids['w1']; }))[0];
+        must($w1['academic_year'] === $year, 'curso no asignado al crear: ' . $w1['academic_year']);
+        $years = call('users.years', [], 'GET', $ids['admin']);
+        must(in_array($year, $years, true), 'el curso no aparece en users.years');
+        return $year;
+    });
+    check('Gráfico de tendencia (admin.trend)', function () use (&$ids) {
+        $t = call('admin.trend', ['days' => 7], 'GET', $ids['admin']);
+        must(count($t['points']) === 7, 'no devuelve 7 puntos: ' . count($t['points']));
+        must(array_key_exists('worked_seconds', $t['points'][0]) && array_key_exists('interventions', $t['points'][0]), 'faltan campos en el punto');
+        $today = end($t['points']);
+        must($today['interventions'] >= 1, 'no cuenta el registro de hoy en la tendencia');
+        return count($t['points']) . ' puntos';
+    });
     check('Roster público expone grupos y trabajadoras sin datos sensibles', function () use (&$ids) {
         // La base ya puede tener otros grupos/trabajadoras reales: buscamos los nuestros entre el resto.
         $roster = call('auth.roster', [], 'GET');
@@ -277,6 +294,19 @@ try {
         must(count(array_filter($roster['workers'], function ($w) use ($ids) { return $w['id'] === $ids['w1']; })) === 1, 'trabajadora ausente del roster');
         must(!isset($ourGroup['client_name']), 'el roster no debe exponer el nombre del usuario IFC+21');
         return count($roster['workers']) . ' trabajadoras · ' . count($roster['groups']) . ' grupo(s)';
+    });
+    // Última comprobación: desactiva a todo el alumnado activo, así que va al final.
+    check('Archivar curso: desactiva a la alumnada activa de golpe', function () use (&$ids) {
+        $before = count(array_filter(call('users.list', [], 'GET', $ids['admin']), function ($u) { return $u['role'] === 'worker' && $u['active']; }));
+        must($before > 0, 'no hay alumnado activo que archivar');
+        $r = call('users.archive_year', [], 'POST', $ids['admin']);
+        must($r['archived'] === $before, "archivadas {$r['archived']} de $before esperadas");
+        $after = count(array_filter(call('users.list', [], 'GET', $ids['admin']), function ($u) { return $u['role'] === 'worker' && $u['active']; }));
+        must($after === 0, 'sigue quedando alumnado activo tras archivar');
+        // El historial no desaparece: el informe filtrado por curso sigue viendo a w1.
+        $rep = call('admin.report', ['year' => current_academic_year(), 'user_id' => $ids['w1']], 'GET', $ids['admin']);
+        must(count($rep['summary']) === 1, 'el informe no encuentra a la alumna archivada filtrando por curso');
+        return "{$r['archived']} archivadas";
     });
 } finally {
     db()->rollBack();

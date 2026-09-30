@@ -126,6 +126,19 @@ function csv_cell($v): string
     return ($v !== '' && strpos('=+-@', $v[0]) !== false) ? "'" . $v : $v;
 }
 
+function csv_string(array $head, array $data): string
+{
+    $out = fopen('php://temp', 'r+');
+    fputcsv($out, $head, ';', '"', '');
+    foreach ($data as $r) {
+        fputcsv($out, array_map('csv_cell', $r), ';', '"', '');
+    }
+    rewind($out);
+    $csv = stream_get_contents($out);
+    fclose($out);
+    return $csv;
+}
+
 function csv_output(string $filename, array $head, array $data): void
 {
     if (session_status() === PHP_SESSION_ACTIVE) {
@@ -133,23 +146,14 @@ function csv_output(string $filename, array $head, array $data): void
     }
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="' . $filename . '"');
-    $out = fopen('php://output', 'w');
-    fwrite($out, "\xEF\xBB\xBF");
-    fputcsv($out, $head, ';', '"', '');
-    foreach ($data as $r) {
-        fputcsv($out, array_map('csv_cell', $r), ';', '"', '');
-    }
-    fclose($out);
+    echo "\xEF\xBB\xBF" . csv_string($head, $data);
     exit;
 }
 
-function route_admin_export(): void
+/** Cabecera + filas de un tipo de exportación. Lo comparten el CSV suelto y la copia de seguridad completa. */
+function export_rows(string $type, string $from, string $to, ?int $userId): array
 {
-    admin();
-    $type = in_str('type', 20);
-    $from = in_date('from', date('Y-m-d', strtotime('-30 days')));
-    $to = in_date('to', today());
-    $userId = in_int('user_id');
+    $head = [];
     $data = [];
 
     if ($type === 'interventions') {
@@ -205,7 +209,53 @@ function route_admin_export(): void
         throw new ApiError('Tipo de exportación no válido.');
     }
 
-    csv_output("integracion-social_{$type}_{$from}_{$to}.csv", $head, $data);
+    return [$head, $data];
+}
+
+const EXPORT_TYPES = ['interventions' => 'diario', 'shifts' => 'fichajes', 'incidents' => 'incidencias', 'objectives' => 'objetivos'];
+
+function route_admin_export(): void
+{
+    admin();
+    $type = in_str('type', 20);
+    if (!isset(EXPORT_TYPES[$type])) {
+        throw new ApiError('Tipo de exportación no válido.');
+    }
+    $from = in_date('from', date('Y-m-d', strtotime('-30 days')));
+    $to = in_date('to', today());
+    [$head, $data] = export_rows($type, $from, $to, in_int('user_id'));
+    csv_output('integracion-social_' . EXPORT_TYPES[$type] . "_{$from}_{$to}.csv", $head, $data);
+}
+
+/** Copia de seguridad completa: un ZIP con los cuatro CSV de todo el histórico. */
+function route_admin_backup(): void
+{
+    admin();
+    if (!class_exists('ZipArchive')) {
+        throw new ApiError('El servidor no tiene disponible la extensión ZIP.', 500);
+    }
+    $from = '2000-01-01';
+    $to = today();
+    $path = tempnam(sys_get_temp_dir(), 'isbk');
+    $zip = new ZipArchive();
+    if ($zip->open($path, ZipArchive::OVERWRITE) !== true) {
+        throw new ApiError('No se ha podido preparar la copia de seguridad.', 500);
+    }
+    foreach (EXPORT_TYPES as $type => $label) {
+        [$head, $data] = export_rows($type, $from, $to, null);
+        $csv = "\xEF\xBB\xBF" . csv_string($head, $data);
+        $zip->addFromString("{$label}.csv", $csv);
+    }
+    $zip->close();
+
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+    header('Content-Type: application/zip');
+    header('Content-Disposition: attachment; filename="integracion-social_copia-seguridad_' . $to . '.zip"');
+    readfile($path);
+    @unlink($path);
+    exit;
 }
 
 /** Datos para el informe imprimible (PDF desde el navegador). */
@@ -219,9 +269,13 @@ function route_admin_report(): array
     }
     $userId = in_int('user_id');
     $userFilter = $userId ? ' AND u.id = ' . (int)$userId : '';
+    // Sin curso indicado: solo la alumnada activa (comportamiento de siempre).
+    // Con curso indicado: esa promoción exacta, esté o no ya archivada.
+    $year = in_str('year', 9);
+    $yearFilter = $year !== '' ? ' AND u.academic_year = ' . db()->quote($year) : ' AND u.active = 1';
 
     $summary = [];
-    foreach (rows("SELECT u.id, u.name, u.position, u.employee_code FROM users u WHERE u.role = 'worker' AND u.active = 1 $userFilter ORDER BY u.name") as $w) {
+    foreach (rows("SELECT u.id, u.name, u.position, u.employee_code FROM users u WHERE u.role = 'worker' $yearFilter $userFilter ORDER BY u.name") as $w) {
         $summary[(int)$w['id']] = $w + [
             'worked_seconds' => 0, 'shifts' => 0, 'days' => 0, 'interventions' => 0, 'highlighted' => 0, 'avg_achievement' => null,
             'evaluated' => 0, 'avg_score' => null, 'incidents' => 0, 'objective_updates' => 0, 'by_type' => array_fill_keys(array_keys(INTERVENTION_TYPES), 0),
@@ -271,4 +325,28 @@ function route_admin_report(): array
     }
 
     return ['from' => $from, 'to' => $to, 'generated_at' => now(), 'summary' => array_values($summary), 'detail' => $detail];
+}
+
+/** Serie diaria (horas efectivas y registros del diario) para el gráfico del panel. */
+function route_admin_trend(): array
+{
+    admin();
+    $days = max(7, min(60, (int)in_int('days', 14)));
+    $from = date('Y-m-d', strtotime("-" . ($days - 1) . " days"));
+    $to = today();
+
+    $bySeconds = [];
+    foreach (rows("SELECT work_date, SUM(worked_seconds) AS s FROM shifts WHERE status = 'closed' AND work_date BETWEEN ? AND ? GROUP BY work_date", [$from, $to]) as $r) {
+        $bySeconds[$r['work_date']] = (int)$r['s'];
+    }
+    $byInterventions = [];
+    foreach (rows('SELECT intervention_date, COUNT(*) AS n FROM interventions WHERE intervention_date BETWEEN ? AND ? GROUP BY intervention_date', [$from, $to]) as $r) {
+        $byInterventions[$r['intervention_date']] = (int)$r['n'];
+    }
+
+    $points = [];
+    for ($d = $from; $d <= $to; $d = date('Y-m-d', strtotime($d . ' +1 day'))) {
+        $points[] = ['date' => $d, 'worked_seconds' => $bySeconds[$d] ?? 0, 'interventions' => $byInterventions[$d] ?? 0];
+    }
+    return ['from' => $from, 'to' => $to, 'points' => $points];
 }

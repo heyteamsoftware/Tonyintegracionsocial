@@ -16,6 +16,10 @@
   <link rel="icon" href="assets/icons/icon-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="assets/css/app.css?v=2">
+  <script>
+    // Antes de pintar nada: evita el parpadeo de tema claro→oscuro al cargar.
+    try { document.documentElement.dataset.theme = localStorage.getItem('is-theme') === 'dark' ? 'dark' : 'light'; } catch (e) {}
+  </script>
 </head>
 <body>
   <div id="app">

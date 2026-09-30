@@ -4,7 +4,7 @@ import { $, $$, esc, icon, avatar, avatarStack, toast, LOGO, skeleton, emptyStat
 import { renderLogin } from './views/login.js?v=2';
 import { workerRoutes, workerNav } from './views/worker.js?v=2';
 import { adminRoutes, adminNav } from './views/admin.js?v=2';
-import { openSessionSwitcher } from './views/shared.js?v=2';
+import { openSessionSwitcher, openGlobalSearch } from './views/shared.js?v=2';
 
 const root = document.getElementById('app');
 let routes = [];
@@ -103,6 +103,7 @@ function shellHTML(u, nav) {
         <span class="topbar-brand-mobile" data-brand>${LOGO}</span>
         <div class="topbar-title"><h1 id="view-title">Integración Social</h1><p id="view-subtitle" hidden></p></div>
         <div class="topbar-actions">
+          <button type="button" class="btn-icon" data-action="search" aria-label="Buscar" title="Buscar (Ctrl/Cmd+K)">${icon('search')}</button>
           <a class="btn-icon" href="#/avisos" aria-label="Tablón de comunicados" title="Tablón de comunicados">${icon('bell')}<span class="dot-badge" data-badge="unread" hidden></span></a>
           <a class="topbar-avatar" href="#/mas" aria-label="Mi cuenta" data-account>
             ${u.session_mates?.length ? avatarStack([{ name: u.name, color: u.color }, ...u.session_mates], 3) : avatar(u.name, u.color)}
@@ -124,6 +125,7 @@ function startApp(fresh) {
 
   root.querySelector('[data-action="logout"]').addEventListener('click', logout);
   root.querySelector('[data-action="back"]').addEventListener('click', goBack);
+  root.querySelector('[data-action="search"]').addEventListener('click', openSearch);
   root.querySelectorAll('[data-account]').forEach((el) => el.addEventListener('click', (e) => {
     e.preventDefault();
     if (!session.user.session_mates?.length) { navigate('/mas'); return; }
@@ -150,6 +152,20 @@ function startApp(fresh) {
   }
   route();
 }
+
+function openSearch() {
+  if (!session.user) return;
+  openGlobalSearch({ user: session.user, navigate });
+}
+
+// Ctrl/Cmd+K abre la búsqueda desde cualquier pantalla, salvo mientras se escribe en un campo.
+document.addEventListener('keydown', (e) => {
+  if (!(e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey))) return;
+  const tag = document.activeElement?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  e.preventDefault();
+  openSearch();
+});
 
 async function logout() {
   try { await post('auth.logout'); } catch { /* la sesión se cierra igualmente en local */ }

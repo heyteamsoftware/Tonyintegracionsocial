@@ -188,6 +188,13 @@ function week_start(?string $date = null): string
     return $d->format('Y-m-d');
 }
 
+/** Curso académico actual, p. ej. "2026-2027" (de septiembre a agosto). */
+function current_academic_year(): string
+{
+    $y = (int)date('Y');
+    return (int)date('n') >= 9 ? "$y-" . ($y + 1) : ($y - 1) . "-$y";
+}
+
 // ---------------------------------------------------------------------------
 // Entrada
 // ---------------------------------------------------------------------------

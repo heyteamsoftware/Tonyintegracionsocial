@@ -8,7 +8,7 @@ import {
 import {
   interventionCard, bindEntryClicks, openInterventionDetail, clientProfileHTML, bindClientProfile, openSOS,
   openIncidentForm, incidentCard, announcementCard, objectiveCard, openObjectiveProgress, openObjectiveLogs,
-  weekNavHTML, canOfferInstall, installApp,
+  weekNavHTML, canOfferInstall, installApp, themeToggleItem, bindThemeToggle,
 } from './shared.js?v=2';
 
 export const workerNav = {
@@ -790,12 +790,14 @@ async function more(ctx) {
     </section>
     <section class="card card-flush" style="margin-top:14px">
       <ul class="menu-list">
+        ${themeToggleItem()}
         ${canOfferInstall() ? `<li><button type="button" data-install>${icon('phoneApp')} Instalar la aplicación en este dispositivo<span class="chev">${icon('right')}</span></button></li>` : ''}
         <li><button type="button" class="danger" data-logout>${icon('logout')} Cerrar sesión</button></li>
       </ul>
     </section>
     <p class="small muted" style="text-align:center;margin-top:20px">Integración Social · Aplicación de trabajo<br>La información de esta aplicación es confidencial.</p>`;
 
+  bindThemeToggle(ctx.el);
   ctx.el.querySelector('[data-install]')?.addEventListener('click', installApp);
   ctx.el.querySelector('[data-logout]').addEventListener('click', ctx.logout);
 }

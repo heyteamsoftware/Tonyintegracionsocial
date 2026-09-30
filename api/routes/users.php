@@ -12,13 +12,23 @@ function route_users_list(): array
         $teams[(int)$r['user_id']][] = ['id' => (int)$r['id'], 'name' => $r['name'], 'color' => $r['color']];
     }
     $out = [];
-    foreach (rows('SELECT id, role, name, position, employee_code, color, active, last_login_at, last_seen_at, created_at FROM users ORDER BY role, active DESC, name') as $x) {
+    foreach (rows('SELECT id, role, name, position, employee_code, color, academic_year, active, last_login_at, last_seen_at, created_at FROM users ORDER BY role, active DESC, name') as $x) {
         $x['id'] = (int)$x['id'];
         $x['active'] = (bool)$x['active'];
         $x['teams'] = $teams[$x['id']] ?? [];
         $out[] = $x;
     }
     return $out;
+}
+
+/** Cursos académicos que ya tienen alguna cuenta, del más reciente al más antiguo. */
+function route_users_years(): array
+{
+    admin();
+    return array_column(
+        rows("SELECT DISTINCT academic_year AS y FROM users WHERE academic_year <> '' ORDER BY y DESC"),
+        'y'
+    );
 }
 
 function next_user_color(): string
@@ -35,6 +45,7 @@ function create_user(string $name, string $role, string $position, string $code)
         'position'      => $position !== '' ? $position : ($role === 'admin' ? 'Dirección / RRHH' : 'Técnica en Integración Social'),
         'employee_code' => $code,
         'color'         => next_user_color(),
+        'academic_year' => current_academic_year(),
         'active'        => 1,
         'created_at'    => now(),
     ]);
@@ -108,4 +119,17 @@ function route_users_toggle(): array
     }
     q('UPDATE users SET active = ? WHERE id = ?', [(int)$active ? 0 : 1, $id]);
     return ['id' => $id, 'active' => !(int)$active];
+}
+
+/**
+ * Cierra el curso actual: desactiva de golpe a toda la alumnada activa (su
+ * historial de fichajes, diario y objetivos queda intacto y consultable
+ * desde Informes). No toca cuentas de Dirección ni a quien ejecuta la acción.
+ */
+function route_users_archive_year(): array
+{
+    require_post();
+    admin();
+    $n = q("UPDATE users SET active = 0 WHERE role = 'worker' AND active = 1")->rowCount();
+    return ['archived' => $n, 'next_year' => current_academic_year()];
 }

@@ -9,7 +9,7 @@ import {
 import {
   interventionCard, bindEntryClicks, openInterventionDetail, openRubric, clientProfileHTML, bindClientProfile, openSOS,
   incidentCard, announcementCard, objectiveCard, openObjectiveProgress, openObjectiveLogs, weekNavHTML,
-  canOfferInstall, installApp,
+  canOfferInstall, installApp, themeToggleItem, bindThemeToggle,
 } from './shared.js?v=2';
 
 export const adminNav = {
@@ -57,6 +57,37 @@ function kpi({ label, icon: ic, cls = '', value, sub = '', href = '', valueAttr 
   </${tag}>`;
 }
 
+/** Gráfico de barras sin dependencias: SVG inline, escalado por su propio máximo. */
+function trendChartSVG(points) {
+  const w = 700;
+  const h = 170;
+  const padL = 6, padT = 10, padB = 22;
+  const innerW = w - padL * 2;
+  const innerH = h - padT - padB;
+  const maxHours = Math.max(1, ...points.map((p) => p.worked_seconds / 3600));
+  const n = points.length || 1;
+  const bw = innerW / n;
+  const barW = Math.max(4, bw * 0.55);
+  const step = Math.max(1, Math.ceil(n / 7));
+  let bars = '';
+  let labels = '';
+  points.forEach((p, i) => {
+    const hrs = p.worked_seconds / 3600;
+    const barH = Math.max(1, (hrs / maxHours) * innerH);
+    const x = padL + i * bw + (bw - barW) / 2;
+    const y = padT + innerH - barH;
+    const title = `${fmt.dateWeek(p.date)}: ${hrs.toLocaleString('es-ES', { maximumFractionDigits: 1 })} h · ${p.interventions} registro${p.interventions === 1 ? '' : 's'}`;
+    bars += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="3" style="fill:var(--brand-500)"><title>${esc(title)}</title></rect>`;
+    if (p.interventions > 0) {
+      bars += `<circle cx="${(x + barW / 2).toFixed(1)}" cy="${(y - 7).toFixed(1)}" r="3" style="fill:var(--teal-600)"><title>${esc(title)}</title></circle>`;
+    }
+    if (i % step === 0 || i === n - 1) {
+      labels += `<text x="${(x + barW / 2).toFixed(1)}" y="${h - 5}" text-anchor="middle" style="font-size:9px;fill:var(--muted)">${esc(fmt.dateShort(p.date))}</text>`;
+    }
+  });
+  return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:150px;display:block" role="img" aria-label="Horas trabajadas y registros del diario en los últimos días">${bars}${labels}</svg>`;
+}
+
 async function panel(ctx) {
   let data = await get('admin.live');
   if (!ctx.isActive()) return;
@@ -100,6 +131,10 @@ async function panel(ctx) {
       <section class="card span-2">
         <header class="card-head"><h3>${icon('history')} Últimas actualizaciones de objetivos</h3></header>
         <div data-activity></div>
+      </section>
+      <section class="card span-2">
+        <header class="card-head"><h3>${icon('chart')} Últimos 14 días</h3><span class="small muted"><span class="legend-dot brand"></span> horas trabajadas &nbsp; <span class="legend-dot teal"></span> hubo registros</span></header>
+        <div data-trend>${skeleton([150])}</div>
       </section>
     </div>`;
 
@@ -222,6 +257,14 @@ async function panel(ctx) {
     if (flagged.length) toast(`Incidencia destacada en el diario de ${flagged[0].user_name}`, 'warning', { ms: 7000 });
     else if (fresh.length) toast(fresh.length === 1 ? `Nuevo registro de ${fresh[0].user_name}` : `${fresh.length} registros nuevos en el diario`, 'info');
   };
+
+  get('admin.trend', { days: 14 }).then((t) => {
+    if (!ctx.isActive()) return;
+    $('[data-trend]').innerHTML = trendChartSVG(t.points);
+  }).catch(() => {
+    const el = $('[data-trend]');
+    if (el) el.innerHTML = emptyState({ icon: 'chart', title: 'No se ha podido cargar el gráfico' });
+  });
 
   renderAll();
   $('[data-filter]').addEventListener('click', (e) => {
@@ -583,11 +626,12 @@ function openBulkUsers(onSaved) {
 async function staff(ctx) {
   let users = await get('users.list');
   if (!ctx.isActive()) return;
-  let q = '';
+  let q = (ctx.query.q || '').trim().toLowerCase();
 
   ctx.el.innerHTML = `
     <div class="page-actions">
-      <input class="input" style="flex:1 1 240px" type="search" placeholder="Buscar por nombre…" data-q aria-label="Buscar en la plantilla">
+      <input class="input" style="flex:1 1 240px" type="search" placeholder="Buscar por nombre…" data-q value="${esc(ctx.query.q || '')}" aria-label="Buscar en la plantilla">
+      <button type="button" class="btn btn-secondary" data-archive-year>${icon('history')} Archivar curso actual</button>
       <button type="button" class="btn btn-secondary" data-bulk>${icon('users')} Alta múltiple</button>
       <button type="button" class="btn btn-primary" data-new>${icon('plus')} Nueva cuenta</button>
     </div>
@@ -596,11 +640,12 @@ async function staff(ctx) {
 
   const table = (list) => `
     <div class="table-wrap"><table class="table">
-      <thead><tr><th>Persona</th><th>Puesto</th><th>Cuadrillas</th><th>Última conexión</th><th>Estado</th><th></th></tr></thead>
+      <thead><tr><th>Persona</th><th>Puesto</th><th>Curso</th><th>Cuadrillas</th><th>Última conexión</th><th>Estado</th><th></th></tr></thead>
       <tbody>${list.map((u) => `
         <tr data-user="${u.id}">
           <td><div class="person">${avatar(u.name, u.color, 'sm')}<div><strong>${esc(u.name)}</strong>${u.employee_code ? `<span>Nº ${esc(u.employee_code)}</span>` : ''}</div></div></td>
           <td>${esc(u.position)}</td>
+          <td class="small nowrap">${esc(u.academic_year || '—')}</td>
           <td>${u.teams.map((t) => badge(t.name, 'gray')).join(' ') || '<span class="small muted">—</span>'}</td>
           <td class="small nowrap">${u.last_seen_at ? fmt.relative(u.last_seen_at) : 'Nunca'}</td>
           <td>${u.active ? badge('Activa', 'green') : badge('Desactivada', 'gray')}</td>
@@ -629,6 +674,22 @@ async function staff(ctx) {
   ctx.el.querySelector('[data-q]').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); render(); });
   ctx.el.querySelector('[data-new]').addEventListener('click', () => openUserForm(null, reload));
   ctx.el.querySelector('[data-bulk]').addEventListener('click', () => openBulkUsers(reload));
+  ctx.el.querySelector('[data-archive-year]').addEventListener('click', async (e) => {
+    const activeWorkers = users.filter((u) => u.role === 'worker' && u.active).length;
+    if (!activeWorkers) { toast('No hay alumnado activo que archivar.', 'info'); return; }
+    const ok = await confirmDialog({
+      title: 'Archivar el curso actual',
+      message: `Se desactivarán de golpe las ${activeWorkers} cuentas de alumnado activas. Su historial (fichajes, diario, objetivos) se conserva intacto y sigue disponible en Informes filtrando por curso. Después podrás dar de alta al alumnado del nuevo curso con «Alta múltiple».`,
+      confirmLabel: 'Archivar curso',
+      danger: true,
+    });
+    if (!ok) return;
+    await busy(e.currentTarget, async () => {
+      const r = await post('users.archive_year');
+      toast(`${r.archived} cuenta(s) archivada(s). Curso siguiente: ${r.next_year}.`, 'success', { ms: 7000 });
+      reload();
+    });
+  });
   listEl.addEventListener('click', async (e) => {
     const row = e.target.closest('[data-user]');
     if (!row) return;
@@ -1319,7 +1380,8 @@ function printHTML(html) {
 }
 
 async function reports(ctx) {
-  const workers = workersOf(await get('users.list'));
+  const [users, years] = await Promise.all([get('users.list'), get('users.years')]);
+  const workers = workersOf(users);
   if (!ctx.isActive()) return;
   const today = isoDate();
 
@@ -1330,6 +1392,7 @@ async function reports(ctx) {
         <div class="field"><label for="rp-from">Desde</label><input id="rp-from" type="date" name="from" value="${today.slice(0, 8)}01" max="${today}"></div>
         <div class="field"><label for="rp-to">Hasta</label><input id="rp-to" type="date" name="to" value="${today}" max="${today}"></div>
         <div class="field"><label for="rp-user">Trabajadora</label><select id="rp-user" name="user_id">${options(workers.map((w) => [w.id, w.name]), '', { empty: 'Toda la plantilla' })}</select></div>
+        ${years.length > 1 ? `<div class="field"><label for="rp-year">Curso académico</label><select id="rp-year" name="year">${options(years.map((y) => [y, y]), '', { empty: 'Alumnado activo' })}</select><span class="hint">Para consultar una promoción ya archivada.</span></div>` : ''}
       </form>
     </section>
     <div class="cards-grid" style="margin-bottom:14px">
@@ -1346,6 +1409,11 @@ async function reports(ctx) {
         <p class="small muted" style="margin-bottom:12px">Informe de desempeño listo para imprimir o «Guardar como PDF». Si eliges una trabajadora incluye el detalle de sus intervenciones, evaluaciones y jornadas, con espacio para firmas.</p>
         <button type="button" class="btn btn-primary btn-block" data-report>${icon('file')} Generar informe</button>
       </section>
+      <section class="card">
+        <header class="card-head"><h3>${icon('shield')} Copia de seguridad</h3></header>
+        <p class="small muted" style="margin-bottom:12px">Un único ZIP con los cuatro CSV (diario, fichajes, incidencias y objetivos) de todo el histórico. Para guardarla aparte del hosting.</p>
+        <button type="button" class="btn btn-secondary btn-block" data-backup>${icon('download')} Descargar copia completa (.zip)</button>
+      </section>
     </div>
     <div data-preview></div>`;
 
@@ -1354,6 +1422,7 @@ async function reports(ctx) {
   ctx.el.querySelectorAll('[data-export]').forEach((b) => b.addEventListener('click', () => {
     downloadUrl(apiUrl('admin.export', { type: b.dataset.export, ...formValues(form) }));
   }));
+  ctx.el.querySelector('[data-backup]').addEventListener('click', () => downloadUrl(apiUrl('admin.backup')));
   ctx.el.querySelector('[data-report]').addEventListener('click', (e) => busy(e.currentTarget, async () => {
     const r = await get('admin.report', formValues(form));
     const html = reportHTML(r);
@@ -1385,9 +1454,11 @@ async function moreAdmin(ctx) {
       </ul></section>`).join('')}
     <p class="eyebrow" style="margin:20px 4px 8px">Cuenta</p>
     <section class="card card-flush"><ul class="menu-list">
+      ${themeToggleItem()}
       ${canOfferInstall() ? `<li><button type="button" data-install>${icon('phoneApp')} Instalar la aplicación<span class="chev">${icon('right')}</span></button></li>` : ''}
       <li><button type="button" class="danger" data-logout>${icon('logout')} Cerrar sesión</button></li>
     </ul></section>`;
+  bindThemeToggle(ctx.el);
   ctx.el.querySelector('[data-install]')?.addEventListener('click', installApp);
   ctx.el.querySelector('[data-logout]').addEventListener('click', ctx.logout);
 }

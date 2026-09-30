@@ -5,6 +5,25 @@ export const nl2br = (v) => esc(v).replace(/\n/g, '<br>');
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
+// ---------------------------------------------------------------------------
+// Tema (claro / oscuro)
+// ---------------------------------------------------------------------------
+const THEME_KEY = 'is-theme';
+
+export function getTheme() {
+  try { return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }
+}
+
+export function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  try { localStorage.setItem(THEME_KEY, theme); } catch { /* sin almacenamiento: se aplica igual, no se recuerda */ }
+}
+
+/** Se llama una vez al arrancar (el <head> ya hizo lo mismo antes de pintar, para evitar parpadeos). */
+export function initTheme() {
+  document.documentElement.dataset.theme = getTheme();
+}
+
 export function excerpt(text, len) {
   const t = String(text ?? '').replace(/\s+/g, ' ').trim();
   return t.length <= len ? t : t.slice(0, len).trimEnd() + '…';
@@ -35,6 +54,8 @@ const ICONS = {
   right: '<path d="m9 18 6-6-6-6"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
   login: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>',
   pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
