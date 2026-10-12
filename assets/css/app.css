@@ -946,6 +946,14 @@ a.kpi:hover { border-color: var(--brand-200); }
 .modal-full { height: 100%; max-height: none; border-radius: 0; }
 .modal-full .modal-head { border-radius: 0; padding-top: calc(14px + var(--safe-top)); }
 .confirm-text { font-size: 15px; color: var(--text-2); }
+.modal-backdrop:has(> .modal-release) { align-items: center; padding: 20px; }
+.modal-release { width: min(440px, 100%); max-height: calc(100vh - 40px - var(--safe-top)); border-radius: 18px; transform: translateY(12px) scale(.98); }
+.modal-backdrop.open .modal-release { transform: none; }
+.release-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.release-list li { display: flex; gap: 12px; align-items: flex-start; }
+.release-list .icon { width: 22px; height: 22px; color: var(--brand-500); flex: none; margin-top: 1px; }
+.release-list strong { display: block; font-size: 15px; }
+.release-list span { display: block; margin-top: 2px; font-size: 14px; line-height: 1.4; color: var(--text-2); }
 
 @media (min-width: 720px) {
   .modal-backdrop { align-items: center; padding: 24px; }

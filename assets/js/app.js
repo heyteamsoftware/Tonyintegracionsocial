@@ -1,6 +1,6 @@
 // Arranque, sesión, estructura (barra lateral / pestañas) y enrutado por hash.
 import { get, post, session, onUnauthorized } from './api.js?v=2';
-import { $, $$, esc, icon, avatar, avatarStack, toast, LOGO, skeleton, emptyState } from './ui.js?v=2';
+import { $, $$, esc, icon, avatar, avatarStack, toast, modal, LOGO, skeleton, emptyState } from './ui.js?v=2';
 import { renderLogin } from './views/login.js?v=2';
 import { workerRoutes, workerNav } from './views/worker.js?v=2';
 import { adminRoutes, adminNav } from './views/admin.js?v=2';
@@ -151,6 +151,40 @@ function startApp(fresh) {
     history.replaceState(null, '', '#' + routes[0].path);
   }
   route();
+  releaseNotice(u);
+}
+
+// Al publicar una actualización: cambia `id` (fecha nueva) y reescribe `items`.
+// Cada persona ve el aviso una vez por versión, en este mismo dispositivo.
+const RELEASE = {
+  id: '2026-10-12',
+  items: [
+    { icon: 'search', title: 'Buscador rápido', text: 'Pulsa la lupa o Ctrl/Cmd+K para encontrar a una persona IFC+21, una trabajadora o una cuadrilla.' },
+    { icon: 'moon', title: 'Modo oscuro', text: 'Actívalo en Más, dentro de Cuenta.' },
+    { icon: 'chart', title: 'Tendencia de 14 días', text: 'El panel de supervisión muestra las horas trabajadas y los registros del diario de cada día.', roles: ['admin'] },
+    { icon: 'download', title: 'Copia de seguridad', text: 'Descarga en Informes un ZIP con el diario, los fichajes, las incidencias y los objetivos.', roles: ['admin'] },
+    { icon: 'history', title: 'Cierre de curso', text: 'Archiva el curso desde Plantilla. El historial sigue disponible en Informes filtrando por curso.', roles: ['admin'] },
+  ],
+};
+
+function releaseNotice(user) {
+  const key = `is-release-seen-${user.id}`;
+  try {
+    if (localStorage.getItem(key) === RELEASE.id) return;
+  } catch { return; }
+  const items = RELEASE.items.filter((i) => !i.roles || i.roles.includes(user.role));
+  modal({
+    title: 'Novedades',
+    size: 'sm',
+    className: 'modal-release',
+    onClose: () => {
+      try { localStorage.setItem(key, RELEASE.id); } catch { /* sin almacenamiento */ }
+    },
+    body: `<ul class="release-list">${items.map((i) => `
+      <li>${icon(i.icon)}<div><strong>${esc(i.title)}</strong><span>${esc(i.text)}</span></div></li>`).join('')}
+    </ul>`,
+    actions: [{ label: 'Entendido', variant: 'primary', icon: 'check' }],
+  });
 }
 
 function openSearch() {
