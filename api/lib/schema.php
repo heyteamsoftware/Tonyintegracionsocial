@@ -215,4 +215,11 @@ return [
         KEY idx_inc_user (user_id)
     ) $engine",
 
+    'visitors' => "CREATE TABLE IF NOT EXISTS visitors (
+        id VARCHAR(64) NOT NULL,
+        first_seen DATETIME NOT NULL,
+        last_seen DATETIME NOT NULL,
+        PRIMARY KEY (id)
+    ) $engine",
+
 ];

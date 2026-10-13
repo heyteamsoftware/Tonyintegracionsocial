@@ -579,7 +579,7 @@ function send_file(string $path): void
 // Enrutado
 // ---------------------------------------------------------------------------
 
-const CSRF_EXEMPT = ['auth.enter', 'auth.logout'];
+const CSRF_EXEMPT = ['auth.enter', 'auth.logout', 'visits.ping'];
 
 function dispatch(string $route)
 {

@@ -450,6 +450,8 @@ input[type=range] { width: 100%; accent-color: var(--brand-600); height: 32px; }
 .topbar-title p { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar-actions { display: flex; align-items: center; gap: 2px; }
 .topbar-avatar { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
+.visit-counter { display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 8px; border-radius: 999px; color: var(--muted); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.visit-counter .icon { width: 16px; height: 16px; }
 .topbar-avatar .avatar { width: 34px; height: 34px; font-size: 12px; }
 .dot-badge { position: absolute; top: 5px; right: 4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--red-600); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; box-shadow: 0 0 0 2px #fff; }
 

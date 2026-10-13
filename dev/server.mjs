@@ -99,6 +99,7 @@ const routes = {
   'auth.logout': () => ({ user: null }),
   'auth.switch': (role) => ({ user: role === 'admin' ? admin : me }),
   'auth.leave': () => ({ user: null }),
+  'visits.ping': () => ({ count: 42 }),
   'worker.home': () => ({ clock: clock(), teams: [{ ...teams[0], has_allergies: true, has_medication: false, group_name: 'IFC+21 · 1.º' }], objectives: objectives.filter((o) => o.team_id === 1), announcement: announcements[0], unread: 1, stats: { today_interventions: 1, week_interventions: 4, evaluated: 3, avg_score: 7.81, open_incidents: 0 }, week_start: ws }),
   'shifts.status': () => clock(),
   'shifts.action': (_, q, b) => {

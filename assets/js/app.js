@@ -103,6 +103,7 @@ function shellHTML(u, nav) {
         <span class="topbar-brand-mobile" data-brand>${LOGO}</span>
         <div class="topbar-title"><h1 id="view-title">Integración Social</h1><p id="view-subtitle" hidden></p></div>
         <div class="topbar-actions">
+          ${u.role === 'admin' ? `<span class="visit-counter" title="Personas distintas que han abierto la aplicación" aria-label="Personas distintas que han abierto la aplicación">${icon('user')}<b data-visit-count>${visitCount ?? '—'}</b></span>` : ''}
           <button type="button" class="btn-icon" data-action="search" aria-label="Buscar" title="Buscar (Ctrl/Cmd+K)">${icon('search')}</button>
           <a class="btn-icon" href="#/avisos" aria-label="Tablón de comunicados" title="Tablón de comunicados">${icon('bell')}<span class="dot-badge" data-badge="unread" hidden></span></a>
           <a class="topbar-avatar" href="#/mas" aria-label="Mi cuenta" data-account>
@@ -337,8 +338,37 @@ function registerServiceWorker() {
   });
 }
 
+const VISIT_KEY = 'is-visitor';
+let visitCount = null;
+
+function newVisitorId() {
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+}
+
+function visitorId() {
+  try {
+    const saved = localStorage.getItem(VISIT_KEY);
+    if (saved) return saved;
+    const id = newVisitorId();
+    localStorage.setItem(VISIT_KEY, id);
+    return id;
+  } catch {
+    return newVisitorId();
+  }
+}
+
+function countVisit() {
+  post('visits.ping', { visitor: visitorId() })
+    .then((r) => {
+      visitCount = r.count;
+      document.querySelector('[data-visit-count]')?.replaceChildren(String(visitCount));
+    })
+    .catch(() => { /* sin contador: la app funciona igual */ });
+}
+
 async function boot() {
   registerServiceWorker();
+  countVisit();
 
   // El hosting gratuito a veces tarda: si en unos segundos no hay respuesta,
   // que se note (en vez de dejar el logo estático sin explicación).
