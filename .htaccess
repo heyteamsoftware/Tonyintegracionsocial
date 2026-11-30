@@ -1,4 +1,4 @@
-# Integración Social · Aplicación de trabajo
+# ALMA-Talent · Agencia Simulada
 DirectoryIndex index.html
 Options -Indexes
 
@@ -6,9 +6,7 @@ AddType application/manifest+json .webmanifest
 AddType application/javascript .js
 
 <IfModule mod_headers.c>
-    Header set X-Content-Type-Options "nosniff"
-    Header set X-Frame-Options "SAMEORIGIN"
-    Header set Referrer-Policy "same-origin"
+    # nosniff, X-Frame-Options, Referrer-Policy y HSTS los pone ya el servidor.
     Header set Permissions-Policy "geolocation=(), microphone=(), payment=()"
 
     # Todo el HTML/JS/CSS se revalida siempre (ETag/Last-Modified): el hosting
