@@ -1,8 +1,8 @@
-// Pantalla de acceso: Administración / Grupos (tablet compartida) / Individual.
-// Todo el acceso es por selección de nombre y una confirmación («¿Eres…?»),
-// sin contraseñas: es una simulación de entorno laboral en un aula.
-import { get, post } from '../api.js?v=2';
-import { esc, icon, avatar, LOGO, toast } from '../ui.js?v=2';
+// Pantalla de acceso (tras la contraseña general de la app): Docente, Binomios
+// (tablet compartida), Preparador/a, Persona usuaria y Taller. Cada cuenta se
+// elige por su nombre y se confirma con «¿Eres…?».
+import { get, post } from '../api.js?v=3';
+import { esc, icon, avatar, LOGO, toast, WORKSHOPS } from '../ui.js?v=3';
 
 const LAST_GROUP_KEY = 'is-last-group';
 
@@ -22,13 +22,13 @@ export function renderLogin(root, { onLogin }) {
       <section class="login-hero">
         <div class="login-hero-inner">
           ${LOGO}
-          <h1>Integración Social</h1>
-          <p class="login-tagline">Aplicación de trabajo · Servicio de apoyo al alumnado IFC+21</p>
+          <h1>ALMA-Talent</h1>
+          <p class="login-tagline">Agencia Simulada de acompañamiento laboral · CIFP Tony Gallardo</p>
           <ul class="login-points">
-            <li>${icon('clock')} Control de presencia y turnos</li>
-            <li>${icon('idcard')} Fichas de usuarios y protocolos de actuación</li>
-            <li>${icon('book')} Diario de intervenciones y objetivos</li>
-            <li>${icon('megaphone')} Comunicados de Dirección</li>
+            <li>${icon('idcard')} Perfilado y entrevista diagnóstica</li>
+            <li>${icon('map')} Plan de Acción e Itinerario (IPI)</li>
+            <li>${icon('building')} Prospección de empresas en La Isleta</li>
+            <li>${icon('book')} Cuaderno de campo del taller</li>
           </ul>
         </div>
       </section>
@@ -40,7 +40,7 @@ export function renderLogin(root, { onLogin }) {
             <div class="skeleton" style="height:74px"></div>
           </div>
         </div>
-        <p class="login-legal">Simulación de entorno laboral · CFGS Integración Social</p>
+        <p class="login-legal">Agencia Simulada ALMA-Talent · CFGS Integración Social</p>
       </section>
     </div>`;
 
@@ -70,7 +70,11 @@ export function renderLogin(root, { onLogin }) {
   function render() {
     if (step === 'home') renderHome();
     else if (step === 'admin-list') {
-      renderPeople(roster.admins, { title: 'Dirección / RRHH', subtitle: 'Selecciona tu nombre', onPick: (u) => selectTarget(u, 'single') });
+      renderPeople(roster.admins, { title: 'Docente / Administración', subtitle: 'Selecciona tu nombre', onPick: (u) => selectTarget(u, 'single') });
+    } else if (step === 'support-list') {
+      renderPeople(roster.supports.map((u) => ({ ...u, position: WORKSHOPS[u.workshop] || '' })), { title: 'Taller · Apoyo natural', subtitle: 'Selecciona tu nombre', onPick: (u) => selectTarget(u, 'single') });
+    } else if (step === 'person-list') {
+      renderPeople(roster.persons, { title: 'Persona usuaria', subtitle: 'Toca tu nombre', searchable: roster.persons.length > 8, onPick: (u) => selectTarget(u, 'single') });
     } else if (step === 'group-list') renderGroups();
     else if (step === 'group-members') {
       renderPeople(group.members, {
@@ -81,19 +85,21 @@ export function renderLogin(root, { onLogin }) {
         extraLink: { label: 'Cambiar de grupo', onClick: () => goto('group-list') },
       });
     } else if (step === 'individual-list') {
-      renderPeople(roster.workers, { title: 'Acceso individual', subtitle: 'Busca y selecciona tu nombre', searchable: true, onPick: (u) => selectTarget(u, 'single') });
+      renderPeople(roster.workers, { title: 'Preparador/a laboral', subtitle: 'Busca y selecciona tu nombre', searchable: true, onPick: (u) => selectTarget(u, 'single') });
     } else if (step === 'group-join') renderGroupJoin();
     else if (step === 'confirm') renderConfirm();
   }
 
   function renderHome() {
     const cards = [
-      { key: 'admin', label: 'Administración', desc: 'Acceso de Dirección / RRHH', icon: 'briefcase' },
-      { key: 'group', label: 'Grupos', desc: 'Tablet compartida por grupo', icon: 'layers' },
-      { key: 'individual', label: 'Individual', desc: 'Entrar con tu usuario', icon: 'user' },
-    ];
+      { key: 'individual', label: 'Preparador/a laboral', desc: 'Alumnado de 1.º GS Integración Social', icon: 'user' },
+      { key: 'group', label: 'Binomios', desc: 'Tablet compartida por el binomio', icon: 'layers' },
+      { key: 'person', label: 'Persona usuaria', desc: 'Alumnado IFC+21 / CFGB', icon: 'star', hide: !roster.persons?.length },
+      { key: 'support', label: 'Taller · Apoyo natural', desc: 'Profesorado de Almacén, Hostelería, Madera…', icon: 'wrench', hide: !roster.supports?.length },
+      { key: 'admin', label: 'Docente / Administración', desc: 'Profesorado IBR', icon: 'briefcase' },
+    ].filter((c) => !c.hide);
     panel.innerHTML = `
-      <h2>Acceso del personal</h2>
+      <h2>Acceso</h2>
       <p class="muted">Selecciona cómo quieres entrar.</p>
       <div class="role-grid">
         ${cards.map((c) => `
@@ -103,7 +109,7 @@ export function renderLogin(root, { onLogin }) {
             ${icon('right')}
           </button>`).join('')}
       </div>
-      <p class="login-foot">${icon('lock')} Información confidencial · Uso exclusivo del personal de la entidad</p>`;
+      <p class="login-foot">${icon('lock')} Información confidencial · Uso exclusivo de la Agencia ALMA-Talent</p>`;
 
     panel.querySelectorAll('[data-role]').forEach((b) => b.addEventListener('click', () => {
       const key = b.dataset.role;
@@ -114,6 +120,10 @@ export function renderLogin(root, { onLogin }) {
         const remembered = localStorage.getItem(LAST_GROUP_KEY);
         const g = remembered && roster.groups.find((x) => String(x.id) === remembered);
         if (g) { group = g; goto('group-members'); } else goto('group-list');
+      } else if (key === 'support') {
+        goto('support-list');
+      } else if (key === 'person') {
+        goto('person-list');
       } else {
         goto('individual-list');
       }
@@ -123,8 +133,8 @@ export function renderLogin(root, { onLogin }) {
   function renderGroups() {
     panel.innerHTML = `
       ${backButton()}
-      <h2>Grupos</h2>
-      <p class="muted">Toca el grupo de esta tablet.</p>
+      <h2>Binomios</h2>
+      <p class="muted">Toca el binomio de esta tablet.</p>
       ${roster.groups.length
         ? `<div class="group-grid">${roster.groups.map((g) => `
             <button type="button" class="group-card" data-group="${g.id}" style="--gc:${esc(g.color)}">
@@ -132,7 +142,7 @@ export function renderLogin(root, { onLogin }) {
               <strong>${esc(g.name)}</strong>
               <span>${g.members.length} integrante${g.members.length === 1 ? '' : 's'}</span>
             </button>`).join('')}</div>`
-        : `<p class="muted">No hay grupos con integrantes activos todavía.</p>`}`;
+        : `<p class="muted">No hay binomios con integrantes activos todavía.</p>`}`;
 
     panel.querySelector('[data-back]').addEventListener('click', back);
     panel.querySelectorAll('[data-group]').forEach((b) => b.addEventListener('click', () => {
@@ -197,7 +207,7 @@ export function renderLogin(root, { onLogin }) {
           </div>`).join('')}
       </div>
       ${remaining.length ? `
-        <p class="muted" style="margin-top:18px">¿Entra alguien más de la cuadrilla?</p>
+        <p class="muted" style="margin-top:18px">¿Entra alguien más del binomio?</p>
         <div class="person-grid">
           ${remaining.map((u) => `
             <button type="button" class="person-card" data-add="${u.id}">

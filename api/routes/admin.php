@@ -157,14 +157,18 @@ function export_rows(string $type, string $from, string $to, ?int $userId): arra
     $data = [];
 
     if ($type === 'interventions') {
-        $head = ['ID', 'Fecha', 'Trabajadora', 'Usuario IFC+21', 'Código', 'Cuadrilla', 'Tipo', 'Objetivo vinculado', 'Duración (min)', 'Nivel de logro', 'Incidencia destacada', 'Descripción', 'Imagen', 'Objetividad (1-4)', 'Adecuación (1-4)', 'Lenguaje profesional (1-4)', 'Registro completo (1-4)', 'Nota (0-10)', 'Retroalimentación', 'Evaluado por', 'Registrado el'];
+        $head = ['ID', 'Fecha', 'Preparador/a', 'Persona usuaria', 'Código', 'Binomio', 'Tipo', 'Taller', 'Puntualidad', 'Asistencia', 'Uniforme / EPIs', 'Herramientas y orden', 'Autonomía (1-4)', 'Apoyos / SAAC', 'Objetivo vinculado', 'Duración (min)', 'Nivel de logro', 'Incidencia destacada', 'Observaciones', 'Imagen', 'Objetividad (1-4)', 'Adecuación (1-4)', 'Lenguaje profesional (1-4)', 'Registro completo (1-4)', 'Nota (0-10)', 'Retroalimentación', 'Evaluado por', 'Registrado el'];
         $sql = intervention_select() . ' WHERE i.intervention_date BETWEEN ? AND ?' . ($userId ? ' AND i.user_id = ?' : '') . ' ORDER BY i.intervention_date, i.id';
         foreach (rows($sql, $userId ? [$from, $to, $userId] : [$from, $to]) as $r) {
             $v = intervention_view($r);
             $e = $v['evaluation'];
+            $ind = (array)$v['indicators'];
             $data[] = [
                 $v['id'], $v['date'], $v['user_name'], $v['client_name'], $v['client_code'], $v['team_name'],
-                INTERVENTION_TYPES[$v['type']] ?? $v['type'], $v['objective_title'], $v['duration_min'],
+                INTERVENTION_TYPES[$v['type']] ?? $v['type'], WORKSHOPS[$v['workshop']] ?? '',
+                $ind['puntualidad'] ?? '', $ind['asistencia'] ?? '', $ind['uniforme_epis'] ?? '', $ind['herramientas_orden'] ?? '',
+                $v['autonomy'] ?? '', implode(', ', array_map(function ($k) { return SUPPORT_TECHNIQUES[$k] ?? $k; }, $v['supports'])),
+                $v['objective_title'], $v['duration_min'],
                 ACHIEVEMENT_LEVELS[$v['achievement']] ?? '', $v['highlighted'] ? 'Sí' : 'No', $v['description'], $v['has_image'] ? 'Sí' : 'No',
                 $e['objectivity'] ?? '', $e['relevance'] ?? '', $e['language'] ?? '', $e['completeness'] ?? '',
                 $e ? number_format($e['score'], 2, ',', '') : '', $e['feedback'] ?? '', $e['evaluator_name'] ?? '', $v['created_at'],
@@ -196,13 +200,25 @@ function export_rows(string $type, string $from, string $to, ?int $userId): arra
             ];
         }
     } elseif ($type === 'objectives') {
-        $head = ['ID', 'Semana (lunes)', 'Cuadrilla', 'Usuario IFC+21', 'Área', 'Objetivo', 'Descripción', 'Progreso (%)', 'Estado', 'Última actualización', 'Actualizado por'];
+        $head = ['ID', 'Semana (lunes)', 'Binomio', 'Persona usuaria', 'Área', 'Objetivo', 'Descripción', 'Progreso (%)', 'Estado', 'Última actualización', 'Actualizado por'];
         require_once __DIR__ . '/objectives.php';
         $sql = objectives_select() . ' WHERE o.week_start BETWEEN ? AND ? ORDER BY o.week_start, t.name, o.id';
         foreach (rows($sql, [week_start($from), $to]) as $r) {
             $data[] = [
                 $r['id'], $r['week_start'], $r['team_name'], $r['client_name'] ?? '', OBJECTIVE_AREAS[$r['area']] ?? $r['area'], $r['title'],
                 $r['description'] ?? '', $r['progress'], OBJECTIVE_STATUS[$r['status']] ?? $r['status'], $r['updated_at'] ?? '', $r['updated_by_name'] ?? '',
+            ];
+        }
+    } elseif ($type === 'companies') {
+        $head = ['ID', 'Nombre comercial', 'Razón social', 'CIF', 'Dirección', 'CP', 'Teléfono', 'Email', 'Web', 'Sector', 'Tipo de entidad', 'Nº empleados', 'Gerente / responsable', 'Estado', 'Observación del estado', 'Prospector/a', 'Contactos registrados', 'Último contacto'];
+        $sql = 'SELECT c.*, u.name AS prospector_name, (SELECT COUNT(*) FROM company_contacts cc WHERE cc.company_id = c.id) AS n,
+                       (SELECT MAX(contact_date) FROM company_contacts cc WHERE cc.company_id = c.id) AS last_contact
+                FROM companies c LEFT JOIN users u ON u.id = c.prospector_id ORDER BY c.trade_name';
+        foreach (rows($sql) as $c) {
+            $data[] = [
+                $c['id'], $c['trade_name'], $c['legal_name'], $c['cif'], $c['address'], $c['postal_code'], $c['phone'], $c['email'], $c['web'], $c['sector'],
+                ENTITY_TYPES[$c['entity_type']] ?? $c['entity_type'], $c['employees'] ?? '', $c['manager'], COMPANY_STATUS[$c['status']] ?? $c['status'],
+                $c['status_note'], $c['prospector_name'] ?? '', $c['n'], $c['last_contact'] ?? '',
             ];
         }
     } else {
@@ -212,7 +228,7 @@ function export_rows(string $type, string $from, string $to, ?int $userId): arra
     return [$head, $data];
 }
 
-const EXPORT_TYPES = ['interventions' => 'diario', 'shifts' => 'fichajes', 'incidents' => 'incidencias', 'objectives' => 'objetivos'];
+const EXPORT_TYPES = ['interventions' => 'cuaderno-campo', 'shifts' => 'fichajes', 'incidents' => 'incidencias', 'objectives' => 'objetivos', 'companies' => 'empresas'];
 
 function route_admin_export(): void
 {
@@ -224,7 +240,7 @@ function route_admin_export(): void
     $from = in_date('from', date('Y-m-d', strtotime('-30 days')));
     $to = in_date('to', today());
     [$head, $data] = export_rows($type, $from, $to, in_int('user_id'));
-    csv_output('integracion-social_' . EXPORT_TYPES[$type] . "_{$from}_{$to}.csv", $head, $data);
+    csv_output('alma-talent_' . EXPORT_TYPES[$type] . "_{$from}_{$to}.csv", $head, $data);
 }
 
 /** Copia de seguridad completa: un ZIP con los cuatro CSV de todo el histórico. */
@@ -252,7 +268,7 @@ function route_admin_backup(): void
         session_write_close();
     }
     header('Content-Type: application/zip');
-    header('Content-Disposition: attachment; filename="integracion-social_copia-seguridad_' . $to . '.zip"');
+    header('Content-Disposition: attachment; filename="alma-talent_copia-seguridad_' . $to . '.zip"');
     readfile($path);
     @unlink($path);
     exit;
@@ -349,4 +365,75 @@ function route_admin_trend(): array
         $points[] = ['date' => $d, 'worked_seconds' => $bySeconds[$d] ?? 0, 'interventions' => $byInterventions[$d] ?? 0];
     }
     return ['from' => $from, 'to' => $to, 'points' => $points];
+}
+
+/**
+ * Cuadro de mando de la Agencia: progreso de IPIs por persona usuaria, empresas
+ * contactadas y alertas de seguimiento pendientes.
+ */
+function route_admin_agency(): array
+{
+    admin();
+    $today = today();
+    $clients = rows(
+        "SELECT c.id, c.name, c.code, c.program, c.workshop, i.status AS ipi_status, i.phases_done, i.next_appointment, iv.status AS interview_status
+         FROM clients c LEFT JOIN ipis i ON i.client_id = c.id LEFT JOIN interviews iv ON iv.client_id = c.id
+         WHERE c.active = 1 ORDER BY c.name"
+    );
+    $alerts = [];
+    $validated = 0;
+    $pending = 0;
+    foreach ($clients as &$c) {
+        $c['id'] = (int)$c['id'];
+        $c['phases_done'] = (int)$c['phases_done'];
+        if ($c['ipi_status'] === 'validado') {
+            $validated++;
+        } elseif ($c['ipi_status'] === 'enviado') {
+            $pending++;
+            $alerts[] = ['kind' => 'ipi', 'level' => 'amber', 'text' => "Plan de acción de {$c['name']} pendiente de validar", 'href' => "#/usuarios/{$c['id']}?tab=ipi"];
+        }
+        if ($c['interview_status'] !== 'completa') {
+            $alerts[] = ['kind' => 'interview', 'level' => 'gray', 'text' => "Falta completar la entrevista diagnóstica de {$c['name']}", 'href' => "#/usuarios/{$c['id']}?tab=entrevista"];
+        }
+        if ($c['next_appointment'] && $c['next_appointment'] >= $today && $c['next_appointment'] <= date('Y-m-d', strtotime('+7 days'))) {
+            $alerts[] = ['kind' => 'appointment', 'level' => 'blue', 'text' => "Cita con {$c['name']} el " . date('d/m', strtotime($c['next_appointment'])), 'href' => "#/usuarios/{$c['id']}?tab=ipi"];
+        }
+    }
+    unset($c);
+
+    foreach (rows(
+        "SELECT r.id, r.client_id, r.target_center, r.review_date, c.name FROM referrals r JOIN clients c ON c.id = r.client_id
+         WHERE r.status = 'abierta' AND r.review_date IS NOT NULL AND r.review_date <= ? AND c.active = 1 ORDER BY r.review_date",
+        [$today]
+    ) as $r) {
+        $alerts[] = ['kind' => 'referral', 'level' => 'red', 'text' => "Revisar la derivación de {$r['name']} a {$r['target_center']}", 'href' => "#/usuarios/{$r['client_id']}?tab=derivaciones"];
+    }
+    foreach (rows(
+        "SELECT co.id, co.trade_name, cc.follow_up_date FROM company_contacts cc
+         JOIN (SELECT company_id, MAX(id) AS id FROM company_contacts GROUP BY company_id) m ON m.id = cc.id
+         JOIN companies co ON co.id = cc.company_id
+         WHERE cc.follow_up_date IS NOT NULL AND cc.follow_up_date <= ? AND co.status NOT IN ('no_colabora') ORDER BY cc.follow_up_date",
+        [$today]
+    ) as $r) {
+        $alerts[] = ['kind' => 'company', 'level' => 'red', 'text' => "Seguimiento pendiente con {$r['trade_name']} (" . date('d/m', strtotime($r['follow_up_date'])) . ')', 'href' => "#/empresas/{$r['id']}"];
+    }
+
+    $order = ['red' => 0, 'amber' => 1, 'blue' => 2, 'gray' => 3];
+    usort($alerts, function ($a, $b) use ($order) { return $order[$a['level']] <=> $order[$b['level']]; });
+
+    $companies = row("SELECT COUNT(*) AS total, SUM(status <> 'en_espera') AS contacted, SUM(status = 'colabora') AS collab FROM companies");
+    $total = count($clients);
+    return [
+        'kpis' => [
+            'clients'             => $total,
+            'ipi_validated'       => $validated,
+            'ipi_pct'             => $total ? (int)round($validated / $total * 100) : 0,
+            'ipi_pending'         => $pending,
+            'companies'           => (int)$companies['total'],
+            'companies_contacted' => (int)$companies['contacted'],
+            'companies_collab'    => (int)$companies['collab'],
+        ],
+        'clients' => $clients,
+        'alerts'  => array_slice($alerts, 0, 40),
+    ];
 }

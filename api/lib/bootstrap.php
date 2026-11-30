@@ -10,11 +10,41 @@ define('API_DIR', dirname(__DIR__));
 define('STORAGE_DIR', API_DIR . '/storage');
 
 const INTERVENTION_TYPES = [
-    'ocio'       => 'Ocio',
-    'autonomia'  => 'Autonomía',
-    'academico'  => 'Académico',
-    'conductual' => 'Conductual',
+    'taller'  => 'Sesión de taller',
+    'acogida' => 'Entrevista / acogida',
+    'bae'     => 'Búsqueda de empleo',
+    'empresa' => 'Apoyo en empresa',
 ];
+const WORKSHOPS = [
+    'almacen'     => 'Almacén',
+    'restaurante' => 'Restaurante / Bar',
+    'carpinteria' => 'Carpintería',
+    'fabricacion' => 'Fabricación',
+];
+const PROGRAMS = ['IFC+21' => 'IFC+21', 'CFGB' => 'CFGB'];
+const ROLES = ['admin' => 'Docente / Administración', 'worker' => 'Preparador/a laboral', 'support' => 'Apoyo natural / Docente de taller', 'user' => 'Persona usuaria'];
+const SUPPORT_TECHNIQUES = [
+    'modelado'           => 'Modelado',
+    'encadenamiento'     => 'Encadenamiento',
+    'instruccion_verbal' => 'Instrucción verbal',
+    'pictogramas_qr'     => 'Pictogramas QR',
+    'agendas_visuales'   => 'Agendas visuales DUA',
+];
+const SESSION_INDICATORS = ['puntualidad', 'asistencia', 'uniforme_epis', 'herramientas_orden'];
+const INDICATOR_VALUES = ['si', 'parcial', 'no'];
+const AUTONOMY_LEVELS = [1 => 'En desarrollo (apoyo total)', 2 => 'Apoyo puntual', 3 => 'Autónomo/a con supervisión', 4 => 'Plenamente autónomo/a'];
+const IPI_STATUS = ['borrador' => 'Borrador', 'enviado' => 'Pendiente de validar', 'validado' => 'Validado', 'devuelto' => 'Devuelto para revisar'];
+const IPI_PHASE_STATUS = ['pendiente', 'en_curso', 'conseguido'];
+const COMPANY_STATUS = [
+    'en_espera'   => 'En espera',
+    'contactada'  => 'Contactada',
+    'propuesta'   => 'Presentada propuesta ALMA-Talent',
+    'colabora'    => 'Colabora',
+    'no_colabora' => 'No colabora',
+];
+const ENTITY_TYPES = ['ordinaria' => 'Empresa ordinaria', 'cee' => 'Centro Especial de Empleo', 'insercion' => 'Empresa de Inserción', 'ong' => 'ONG'];
+const CONTACT_KINDS = ['visita' => 'Visita', 'llamada' => 'Llamada', 'correo' => 'Correo', 'reunion' => 'Reunión'];
+const REFERRAL_STATUS = ['abierta' => 'En curso', 'cerrada' => 'Finalizada'];
 const ACHIEVEMENT_LEVELS = [1 => 'No conseguido', 2 => 'En proceso', 3 => 'Conseguido', 4 => 'Superado'];
 const OBJECTIVE_AREAS = [
     'autonomia'    => 'Autonomía personal',
@@ -342,6 +372,132 @@ function excerpt(?string $text, int $len): string
     return rtrim(function_exists('mb_substr') ? mb_substr($text, 0, $len) : substr($text, 0, $len)) . '…';
 }
 
+/**
+ * Datos de formularios estructurados (fichas, entrevista, IPI, análisis de puesto):
+ * solo claves simples, textos acotados y profundidad limitada. Se guardan como
+ * JSON y la interfaz siempre los escapa al pintarlos.
+ */
+function clean_tree($v, int $depth = 0)
+{
+    if ($depth > 4) {
+        return null;
+    }
+    if (is_array($v)) {
+        $out = [];
+        $n = 0;
+        foreach ($v as $k => $x) {
+            if (++$n > 80) {
+                break;
+            }
+            if (is_string($k) && !preg_match('/^[a-z][a-z0-9_]{0,39}$/', $k)) {
+                continue;
+            }
+            $c = clean_tree($x, $depth + 1);
+            if ($c === null) {
+                continue;
+            }
+            if (is_int($k)) {
+                $out[] = $c;
+            } else {
+                $out[$k] = $c;
+            }
+        }
+        return $out;
+    }
+    if (is_bool($v) || is_int($v) || is_float($v)) {
+        return $v;
+    }
+    if (is_string($v)) {
+        $v = trim(str_replace("\r\n", "\n", $v));
+        return function_exists('mb_substr') ? mb_substr($v, 0, 4000) : substr($v, 0, 4000);
+    }
+    return null;
+}
+
+/** Lee un objeto estructurado (también admite un JSON en texto, p. ej. desde FormData). */
+function in_tree(string $key, int $maxBytes = 65536): array
+{
+    $v = input()[$key] ?? [];
+    if (is_string($v)) {
+        $decoded = json_decode($v, true);
+        $v = is_array($decoded) ? $decoded : [];
+    }
+    if (!is_array($v)) {
+        return [];
+    }
+    $clean = clean_tree($v);
+    if (strlen((string)json_encode($clean)) > $maxBytes) {
+        throw new ApiError('El formulario es demasiado extenso.', 413);
+    }
+    return $clean;
+}
+
+// ---------------------------------------------------------------------------
+// Cifrado de datos personales y de salud (AES-256-GCM, clave en config.php)
+// ---------------------------------------------------------------------------
+
+const SEAL_PREFIX = 'enc:v1:';
+
+function data_key(): string
+{
+    static $key = null;
+    if ($key === null) {
+        $raw = base64_decode((string)config('data_key'), true);
+        if ($raw === false || strlen($raw) !== 32) {
+            throw new ApiError('Falta la clave de cifrado (data_key) en api/config.php.', 500);
+        }
+        $key = $raw;
+    }
+    return $key;
+}
+
+function seal(string $plain): string
+{
+    if ($plain === '') {
+        return '';
+    }
+    $iv = random_bytes(12);
+    $tag = '';
+    $ct = openssl_encrypt($plain, 'aes-256-gcm', data_key(), OPENSSL_RAW_DATA, $iv, $tag);
+    if ($ct === false) {
+        throw new ApiError('No se ha podido cifrar la información.', 500);
+    }
+    return SEAL_PREFIX . base64_encode($iv . $tag . $ct);
+}
+
+/** Descifra; un texto sin prefijo es un dato anterior al cifrado y se devuelve tal cual. */
+function unseal(?string $value): string
+{
+    $value = (string)$value;
+    if (strncmp($value, SEAL_PREFIX, strlen(SEAL_PREFIX)) !== 0) {
+        return $value;
+    }
+    $raw = base64_decode(substr($value, strlen(SEAL_PREFIX)), true);
+    if ($raw === false || strlen($raw) < 29) {
+        return '';
+    }
+    $plain = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', data_key(), OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16));
+    if ($plain === false) {
+        throw new ApiError('No se ha podido descifrar la información guardada.', 500);
+    }
+    return $plain;
+}
+
+function seal_json(array $data): string
+{
+    return $data ? seal((string)json_encode($data, JSON_UNESCAPED_UNICODE)) : '';
+}
+
+function unseal_json(?string $value): array
+{
+    $plain = unseal($value);
+    if ($plain === '') {
+        return [];
+    }
+    $data = json_decode($plain, true);
+    return is_array($data) ? $data : [];
+}
+
 // ---------------------------------------------------------------------------
 // Sesión y permisos
 // ---------------------------------------------------------------------------
@@ -423,7 +579,7 @@ function current_user(): ?array
     if (isset($GLOBALS['__user']) && $GLOBALS['__user']['id'] === $uid) {
         return $GLOBALS['__user'];
     }
-    $u = row('SELECT id, role, name, position, employee_code, color FROM users WHERE id = ? AND active = 1', [$uid]);
+    $u = row('SELECT id, role, name, position, employee_code, color, client_id, workshop FROM users WHERE id = ? AND active = 1', [$uid]);
     if (!$u) {
         // La cuenta activa ya no es válida (p. ej. desactivada entre medias):
         // la quitamos de la sesión y probamos con quien quede, si queda alguien.
@@ -431,6 +587,7 @@ function current_user(): ?array
         return current_user();
     }
     $u['id'] = (int)$u['id'];
+    $u['client_id'] = $u['client_id'] !== null ? (int)$u['client_id'] : null;
 
     $mateIds = array_diff(session_uids(), [$uid]);
     $u['session_mates'] = $mateIds
@@ -461,9 +618,38 @@ function admin(): array
 {
     $u = auth();
     if ($u['role'] !== 'admin') {
-        throw new ApiError('Esta acción está reservada a Dirección / RRHH.', 403);
+        throw new ApiError('Esta acción está reservada a la docente / administración.', 403);
     }
     return $u;
+}
+
+function require_role(string ...$roles): array
+{
+    $u = auth();
+    if (!in_array($u['role'], $roles, true)) {
+        throw new ApiError('Tu perfil no tiene acceso a esta sección.', 403);
+    }
+    return $u;
+}
+
+/** Docente o preparador/a laboral: el equipo que gestiona expedientes y empresas. */
+function staff(): array
+{
+    return require_role('admin', 'worker');
+}
+
+/** Valida el id de persona usuaria recibido y que quien pide pueda trabajar con ella. */
+function client_for(array $u, string $key = 'client_id'): int
+{
+    $id = (int)in_int($key, 0);
+    $active = $id ? val('SELECT active FROM clients WHERE id = ?', [$id]) : null;
+    if ($active === null) {
+        throw new ApiError('Persona usuaria no encontrada.', 404);
+    }
+    if (!can_access_client($u, $id) || ($u['role'] !== 'admin' && !(int)$active)) {
+        throw new ApiError('Esta persona usuaria no está asignada a tu binomio.', 403);
+    }
+    return $id;
 }
 
 function csrf_token(): string
@@ -503,7 +689,19 @@ function worker_client_ids(int $uid): array
 
 function can_access_client(array $user, int $clientId): bool
 {
-    return $user['role'] === 'admin' || in_array($clientId, worker_client_ids($user['id']), true);
+    if ($user['role'] === 'admin') {
+        return true;
+    }
+    return $user['role'] === 'worker' && in_array($clientId, worker_client_ids($user['id']), true);
+}
+
+/** Docente de taller: solo personas usuarias activas de su taller. */
+function support_can_see(array $user, int $clientId): bool
+{
+    if ($user['role'] !== 'support' || ($user['workshop'] ?? '') === '') {
+        return false;
+    }
+    return (bool)val('SELECT id FROM clients WHERE id = ? AND active = 1 AND workshop = ?', [$clientId, $user['workshop']]);
 }
 
 /** team_id => [{id, name, color}] con las integrantes activas de cada cuadrilla. */
@@ -581,11 +779,17 @@ function send_file(string $path): void
 
 const CSRF_EXEMPT = ['auth.enter', 'auth.logout', 'visits.ping', 'auth.gate'];
 const GATE_EXEMPT = ['auth.me', 'auth.gate', 'visits.ping'];
-const GATE_LOCKED_MSG = 'Acceso restringido. Introduce la contraseña de la aplicación.';
+// Los perfiles de consulta solo llegan a sus propios módulos de la API.
+const ROLE_ROUTES = [
+    'support' => ['auth', 'visits', 'support', 'feedback'],
+    'user'    => ['auth', 'visits', 'me'],
+];
+const GATE_LOCKED_MSG ='Acceso restringido. Introduce la contraseña de la aplicación.';
 
 function app_gate_open(): bool
 {
-    if ((string)config('app_password_hash') === '') {
+    // La contraseña general se exige en la entrada HTTP; la prueba interna llama a la API directamente.
+    if (defined('TEST_MODE') || (string)config('app_password_hash') === '') {
         return true;
     }
     return !empty($_SESSION['gate']);
@@ -607,6 +811,10 @@ function dispatch(string $route)
     }
     if (method() === 'POST' && !in_array($route, CSRF_EXEMPT, true)) {
         check_csrf();
+    }
+    $u = session_active_uid() ? current_user() : null;
+    if ($u && isset(ROLE_ROUTES[$u['role']]) && !in_array($m[1], ROLE_ROUTES[$u['role']], true)) {
+        throw new ApiError('Tu perfil no tiene acceso a esta sección.', 403);
     }
     return $fn();
 }

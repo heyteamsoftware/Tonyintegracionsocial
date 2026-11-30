@@ -19,6 +19,12 @@ function intervention_select(): string
             LEFT JOIN users ev ON ev.id = e.evaluator_id';
 }
 
+function json_list(?string $json): array
+{
+    $v = json_decode((string)$json, true);
+    return is_array($v) ? $v : [];
+}
+
 function intervention_view(array $r): array
 {
     return [
@@ -38,6 +44,10 @@ function intervention_view(array $r): array
         'duration_min'    => $r['duration_min'] !== null ? (int)$r['duration_min'] : null,
         'description'     => $r['description'],
         'achievement'     => (int)$r['achievement'],
+        'workshop'        => $r['workshop'],
+        'indicators'      => (object)json_list($r['indicators']),
+        'autonomy'        => $r['autonomy'] !== null ? (int)$r['autonomy'] : null,
+        'supports'        => json_list($r['supports']),
         'highlighted'     => (bool)$r['highlighted'],
         'has_image'       => !empty($r['image_path']),
         'created_at'      => $r['created_at'],
@@ -66,9 +76,14 @@ function route_interventions_list(): array
     $u = auth();
     $where = [];
     $params = [];
+    $clientFilter = in_int('client_id');
     if ($u['role'] !== 'admin') {
-        $where[] = 'i.user_id = ?';
-        $params[] = $u['id'];
+        // Con persona usuaria indicada: todo su cuaderno (también lo que escribe
+        // la compañera de binomio), sin las evaluaciones ajenas.
+        if (!$clientFilter || !can_access_client($u, $clientFilter)) {
+            $where[] = 'i.user_id = ?';
+            $params[] = $u['id'];
+        }
     } elseif ($x = in_int('user_id')) {
         $where[] = 'i.user_id = ?';
         $params[] = $x;
@@ -116,7 +131,13 @@ function route_interventions_list(): array
     if ($more) {
         array_pop($list);
     }
-    $items = array_map('intervention_view', $list);
+    $items = array_map(function ($r) use ($u) {
+        $v = intervention_view($r);
+        if ($u['role'] !== 'admin' && $v['user_id'] !== $u['id']) {
+            $v['evaluation'] = null;
+        }
+        return $v;
+    }, $list);
     return ['items' => $items, 'has_more' => $more, 'next_cursor' => $more ? end($items)['id'] : null];
 }
 
@@ -131,10 +152,40 @@ function route_interventions_get(): array
         if (!can_access_client($u, $v['client_id'])) {
             throw new ApiError('No tienes acceso a este registro.', 403);
         }
-        // Compañeras de cuadrilla: ven el registro, no la evaluación.
+        // Compañeras de binomio: ven el registro, no la evaluación.
         $v['evaluation'] = null;
     }
+    $v['feedback'] = feedback_for_intervention($v['id']);
     return $v;
+}
+
+function feedback_for_intervention(int $id): array
+{
+    return rows(
+        'SELECT f.id, f.body, f.created_at, u.name AS author_name, u.workshop AS author_workshop
+         FROM feedback f LEFT JOIN users u ON u.id = f.author_id WHERE f.intervention_id = ? ORDER BY f.id',
+        [$id]
+    );
+}
+
+/** Indicadores operativos de la sesión: solo claves y valores conocidos. */
+function in_indicators(): string
+{
+    $out = [];
+    foreach (in_tree('indicators') as $k => $v) {
+        if (in_array($k, SESSION_INDICATORS, true) && in_array($v, INDICATOR_VALUES, true)) {
+            $out[$k] = $v;
+        }
+    }
+    return $out ? (string)json_encode($out) : '';
+}
+
+function in_supports(): string
+{
+    $out = array_values(array_unique(array_filter(in_tree('supports'), function ($s) {
+        return is_string($s) && isset(SUPPORT_TECHNIQUES[$s]);
+    })));
+    return $out ? (string)json_encode($out) : '';
 }
 
 function route_interventions_save(): array
@@ -183,6 +234,20 @@ function route_interventions_save(): array
     if ($duration !== null && ($duration < 1 || $duration > 720)) {
         $duration = null;
     }
+    $autonomy = in_int('autonomy');
+    if ($autonomy !== null && !isset(AUTONOMY_LEVELS[$autonomy])) {
+        throw new ApiError('El nivel de autonomía no es válido.');
+    }
+    if ($type === 'taller' && $autonomy === null) {
+        throw new ApiError('En una sesión de taller indica el nivel de autonomía.');
+    }
+    $workshop = in_str('workshop', 20);
+    if ($workshop !== '' && !isset(WORKSHOPS[$workshop])) {
+        throw new ApiError('Selecciona un taller válido.');
+    }
+    if ($type === 'taller' && $workshop === '') {
+        throw new ApiError('En una sesión de taller indica el taller.');
+    }
 
     $teamId = $u['role'] === 'admin'
         ? val('SELECT id FROM teams WHERE client_id = ? AND active = 1 ORDER BY id LIMIT 1', [$clientId])
@@ -201,6 +266,10 @@ function route_interventions_save(): array
         'duration_min'      => $duration,
         'description'       => $description,
         'achievement'       => $achievement,
+        'workshop'          => $workshop,
+        'indicators'        => in_indicators(),
+        'autonomy'          => $autonomy,
+        'supports'          => in_supports(),
         'highlighted'       => in_bool('highlighted') ? 1 : 0,
     ];
 

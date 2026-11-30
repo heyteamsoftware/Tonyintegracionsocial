@@ -1,7 +1,7 @@
 {
-  "name": "Integración Social · Aplicación de trabajo",
-  "short_name": "Integración",
-  "description": "Fichajes, fichas de usuarios IFC+21, objetivos, comunicados y diario de intervenciones.",
+  "name": "ALMA-Talent · Agencia Simulada",
+  "short_name": "ALMA-Talent",
+  "description": "Agencia Simulada ALMA-Talent: perfilado, entrevista diagnóstica, IPI, prospección de empresas y cuaderno de campo.",
   "lang": "es-ES",
   "dir": "ltr",
   "id": "./",
@@ -20,6 +20,6 @@
   ],
   "shortcuts": [
     { "name": "Fichar", "short_name": "Fichar", "url": "./#/inicio", "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Nuevo registro del diario", "short_name": "Nuevo registro", "url": "./#/diario/nuevo", "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Nuevo registro del cuaderno de campo", "short_name": "Nuevo registro", "url": "./#/diario/nuevo", "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

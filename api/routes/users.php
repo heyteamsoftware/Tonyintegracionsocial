@@ -12,8 +12,10 @@ function route_users_list(): array
         $teams[(int)$r['user_id']][] = ['id' => (int)$r['id'], 'name' => $r['name'], 'color' => $r['color']];
     }
     $out = [];
-    foreach (rows('SELECT id, role, name, position, employee_code, color, academic_year, active, last_login_at, last_seen_at, created_at FROM users ORDER BY role, active DESC, name') as $x) {
+    foreach (rows('SELECT u.id, u.role, u.name, u.position, u.employee_code, u.color, u.academic_year, u.client_id, c.name AS client_name, u.workshop, u.active, u.last_login_at, u.last_seen_at, u.created_at
+                   FROM users u LEFT JOIN clients c ON c.id = u.client_id ORDER BY u.role, u.active DESC, u.name') as $x) {
         $x['id'] = (int)$x['id'];
+        $x['client_id'] = $x['client_id'] !== null ? (int)$x['client_id'] : null;
         $x['active'] = (bool)$x['active'];
         $x['teams'] = $teams[$x['id']] ?? [];
         $out[] = $x;
@@ -37,19 +39,48 @@ function next_user_color(): string
     return USER_COLORS[$n % count(USER_COLORS)];
 }
 
-function create_user(string $name, string $role, string $position, string $code): array
+const DEFAULT_POSITIONS = [
+    'admin'   => 'Docente / Profesorado IBR',
+    'worker'  => 'Preparador/a laboral',
+    'support' => 'Docente de taller',
+    'user'    => 'Persona usuaria',
+];
+
+function create_user(string $name, string $role, string $position, string $code, array $extra = []): array
 {
     $id = insert('users', [
         'role'          => $role,
         'name'          => $name,
-        'position'      => $position !== '' ? $position : ($role === 'admin' ? 'Dirección / RRHH' : 'Técnica en Integración Social'),
+        'position'      => $position !== '' ? $position : DEFAULT_POSITIONS[$role],
         'employee_code' => $code,
         'color'         => next_user_color(),
         'academic_year' => current_academic_year(),
+        'client_id'     => $extra['client_id'] ?? null,
+        'workshop'      => $extra['workshop'] ?? '',
         'active'        => 1,
         'created_at'    => now(),
     ]);
     return ['id' => $id, 'name' => $name];
+}
+
+/** Taller (docente de taller) o ficha vinculada (persona usuaria) según el rol. */
+function role_extra(string $role): array
+{
+    if ($role === 'support') {
+        $w = in_str('workshop', 20);
+        if (!isset(WORKSHOPS[$w])) {
+            throw new ApiError('Indica el taller de esta cuenta de apoyo.');
+        }
+        return ['workshop' => $w, 'client_id' => null];
+    }
+    if ($role === 'user') {
+        $cid = (int)in_int('client_id', 0);
+        if (!$cid || !val('SELECT id FROM clients WHERE id = ?', [$cid])) {
+            throw new ApiError('Vincula la cuenta con la ficha de la persona usuaria.');
+        }
+        return ['client_id' => $cid, 'workshop' => ''];
+    }
+    return ['client_id' => null, 'workshop' => ''];
 }
 
 function route_users_save(): array
@@ -58,21 +89,22 @@ function route_users_save(): array
     $me = admin();
     $id = in_int('id');
     $name = need(in_str('name', 120), 'El nombre es obligatorio.');
-    $role = in_enum('role', ['admin' => 1, 'worker' => 1], 'worker');
+    $role = in_enum('role', ROLES, 'worker');
     $position = in_str('position', 120);
     $code = in_str('employee_code', 30);
+    $extra = role_extra($role);
 
     if (!$id) {
-        return create_user($name, $role, $position, $code);
+        return create_user($name, $role, $position, $code, $extra);
     }
 
     if (!val('SELECT id FROM users WHERE id = ?', [$id])) {
         throw new ApiError('Cuenta no encontrada.', 404);
     }
     if ($id === $me['id'] && $role !== 'admin') {
-        throw new ApiError('No puedes retirar el rol de Dirección a tu propia cuenta.');
+        throw new ApiError('No puedes retirar el rol de docente a tu propia cuenta.');
     }
-    update('users', $id, ['name' => $name, 'role' => $role, 'position' => $position, 'employee_code' => $code]);
+    update('users', $id, ['name' => $name, 'role' => $role, 'position' => $position, 'employee_code' => $code] + $extra);
     return ['id' => $id];
 }
 

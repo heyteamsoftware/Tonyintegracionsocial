@@ -29,9 +29,8 @@ function route_auth_gate(): array
 }
 
 /**
- * Listado público para la pantalla de acceso (Administración / Grupos / Individual).
- * No expone ningún dato de los usuarios IFC+21: solo nombre, color y puesto
- * del personal, para poder elegir con quién se entra.
+ * Listado para la pantalla de acceso (tras la contraseña general de la app).
+ * Solo nombre, color y puesto/taller de cada cuenta: nunca datos de las fichas.
  */
 function route_auth_roster(): array
 {
@@ -48,7 +47,16 @@ function route_auth_roster(): array
         $groups[] = ['id' => (int)$t['id'], 'name' => $t['name'], 'color' => $t['color'], 'members' => $mem];
     }
 
-    return ['admins' => $admins, 'groups' => $groups, 'workers' => $workers];
+    $supports = rows("SELECT id, name, color, workshop FROM users WHERE role = 'support' AND active = 1 ORDER BY name");
+    $persons = rows("SELECT id, name, color FROM users WHERE role = 'user' AND active = 1 ORDER BY name");
+
+    return ['admins' => $admins, 'groups' => $groups, 'workers' => $workers, 'supports' => $supports, 'persons' => $persons];
+}
+
+/** Al reiniciar la sesión se conserva la contraseña general ya introducida en este dispositivo. */
+function gate_kept(): array
+{
+    return empty($_SESSION['gate']) ? [] : ['gate' => 1];
 }
 
 /** Entrar: sin contraseña, basta con confirmar «¿Eres [Nombre]?». */
@@ -79,7 +87,7 @@ function route_auth_enter(): array
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_regenerate_id(true);
         }
-        $_SESSION = ['uids' => [(int)$u['id']], 'active' => (int)$u['id'], 'seen' => time()];
+        $_SESSION = gate_kept() + ['uids' => [(int)$u['id']], 'active' => (int)$u['id'], 'seen' => time()];
     }
     unset($GLOBALS['__user']);
 
@@ -112,7 +120,7 @@ function route_auth_leave(): array
     session_remove_uid($target);
     unset($GLOBALS['__user']);
     if (!session_uids()) {
-        $_SESSION = [];
+        $_SESSION = gate_kept();
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_regenerate_id(true);
         }
@@ -124,7 +132,7 @@ function route_auth_leave(): array
 function route_auth_logout(): array
 {
     require_post();
-    $_SESSION = [];
+    $_SESSION = gate_kept();
     unset($GLOBALS['__user']);
     if (session_status() === PHP_SESSION_ACTIVE) {
         session_regenerate_id(true);

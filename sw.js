@@ -1,7 +1,7 @@
 // Service worker: la interfaz funciona como app instalada y abre sin conexión.
 // Los datos (api/) SIEMPRE van a la red: fichajes y registros deben ser reales.
 // Al publicar cambios en assets/, sube VERSION para que los móviles se actualicen.
-const VERSION = 'is-2026.10.29-1';
+const VERSION = 'is-2026.11.30-1';
 
 const SHELL = [
   './',
@@ -15,6 +15,10 @@ const SHELL = [
   'assets/js/views/shared.js',
   'assets/js/views/worker.js',
   'assets/js/views/admin.js',
+  'assets/js/views/agency.js',
+  'assets/js/views/companies.js',
+  'assets/js/views/support.js',
+  'assets/js/views/person.js',
   'assets/icons/icon.svg',
   'assets/icons/icon-192.png',
   'assets/icons/icon-512.png',

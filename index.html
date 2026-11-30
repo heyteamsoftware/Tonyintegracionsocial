@@ -3,22 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="Aplicación de trabajo de Integración Social: fichajes, fichas de usuarios, objetivos, comunicados y diario de intervenciones.">
+  <meta name="description" content="Agencia Simulada ALMA-Talent (CIFP Tony Gallardo): perfilado, entrevista diagnóstica, IPI, prospección de empresas y cuaderno de campo.">
   <meta name="theme-color" content="#15803d">
   <meta name="robots" content="noindex, nofollow">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Integración">
-  <title>Integración Social · Aplicación de trabajo</title>
+  <meta name="apple-mobile-web-app-title" content="ALMA-Talent">
+  <title>ALMA-Talent · Agencia Simulada</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
   <link rel="icon" href="assets/icons/icon-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="assets/css/app.css?v=2">
+  <link rel="stylesheet" href="assets/css/app.css?v=3">
   <script>
     // Antes de pintar nada: evita el parpadeo de tema claro→oscuro al cargar.
-    try { document.documentElement.dataset.theme = localStorage.getItem('is-theme') === 'dark' ? 'dark' : 'light'; } catch (e) {}
+    try {
+      document.documentElement.dataset.theme = localStorage.getItem('is-theme') === 'dark' ? 'dark' : 'light';
+      document.documentElement.dataset.contrast = localStorage.getItem('is-contrast') === 'high' ? 'high' : '';
+    } catch (e) {}
   </script>
 </head>
 <body>
@@ -31,6 +34,6 @@
   <div id="toasts"></div>
   <div id="print-area"></div>
   <noscript>Esta aplicación necesita JavaScript activado.</noscript>
-  <script type="module" src="assets/js/app.js?v=2"></script>
+  <script type="module" src="assets/js/app.js?v=3"></script>
 </body>
 </html>

@@ -22,6 +22,19 @@ export function setTheme(theme) {
 /** Se llama una vez al arrancar (el <head> ya hizo lo mismo antes de pintar, para evitar parpadeos). */
 export function initTheme() {
   document.documentElement.dataset.theme = getTheme();
+  document.documentElement.dataset.contrast = getContrast() ? 'high' : '';
+}
+
+// Alto contraste (DUA): independiente del modo oscuro.
+const CONTRAST_KEY = 'is-contrast';
+
+export function getContrast() {
+  try { return localStorage.getItem(CONTRAST_KEY) === 'high'; } catch { return false; }
+}
+
+export function setContrast(on) {
+  document.documentElement.dataset.contrast = on ? 'high' : '';
+  try { localStorage.setItem(CONTRAST_KEY, on ? 'high' : ''); } catch { /* sin almacenamiento */ }
 }
 
 export function excerpt(text, len) {
@@ -96,6 +109,15 @@ const ICONS = {
   wifiOff: '<path d="M12 20h.01"/><path d="M8.5 16.43a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 4.17-2.65"/><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"/><path d="M16.85 11.25a10 10 0 0 1 2.22 1.68"/><path d="M5 13a10 10 0 0 1 5.24-2.76"/><path d="m2 2 20 20"/>',
   sparkles: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>',
   chart: '<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+  building: '<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/>',
+  pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/>',
+  star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  contrast: '<circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12v12z"/>',
+  wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  map: '<polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" x2="9" y1="3" y2="18"/><line x1="15" x2="15" y1="6" y2="21"/>',
+  list: '<line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/>',
+  handshake: '<path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/>',
 };
 
 export function icon(name, cls = '') {
@@ -108,10 +130,76 @@ export const LOGO = `<span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidd
 // Catálogos (espejo de las constantes de la API)
 // ---------------------------------------------------------------------------
 export const TYPES = {
-  ocio: { label: 'Ocio', icon: 'smile', hint: 'Tiempo libre, juego, cultura' },
-  autonomia: { label: 'Autonomía', icon: 'bag', hint: 'Vida diaria, dinero, transporte' },
-  academico: { label: 'Académico', icon: 'cap', hint: 'Tareas, lectura, estudio' },
-  conductual: { label: 'Conductual', icon: 'heart', hint: 'Regulación, conducta, normas' },
+  taller: { label: 'Sesión de taller', icon: 'wrench', hint: 'Seguimiento in situ en el taller (jueves)' },
+  acogida: { label: 'Entrevista / acogida', icon: 'message', hint: 'Acogida, entrevista o pacto' },
+  bae: { label: 'Búsqueda de empleo', icon: 'search', hint: 'CV, entrevistas, autocandidaturas' },
+  empresa: { label: 'Apoyo en empresa', icon: 'building', hint: 'Acompañamiento en el puesto' },
+};
+export const WORKSHOPS = {
+  almacen: 'Almacén',
+  restaurante: 'Restaurante / Bar',
+  carpinteria: 'Carpintería',
+  fabricacion: 'Fabricación',
+};
+export const PROGRAMS = { 'IFC+21': 'IFC+21', CFGB: 'CFGB' };
+export const ROLE_LABELS = {
+  admin: 'Docente / Administración',
+  worker: 'Preparador/a laboral',
+  support: 'Apoyo natural / Docente de taller',
+  user: 'Persona usuaria',
+};
+export const SUPPORTS = {
+  modelado: 'Modelado',
+  encadenamiento: 'Encadenamiento',
+  instruccion_verbal: 'Instrucción verbal',
+  pictogramas_qr: 'Pictogramas QR',
+  agendas_visuales: 'Agendas visuales DUA',
+};
+export const INDICATORS = {
+  puntualidad: 'Puntualidad',
+  asistencia: 'Asistencia',
+  uniforme_epis: 'Uniforme / EPIs',
+  herramientas_orden: 'Cuidado de herramientas y orden',
+};
+export const INDICATOR_VALUES = {
+  si: { label: 'Sí', variant: 'green' },
+  parcial: { label: 'A medias', variant: 'amber' },
+  no: { label: 'No', variant: 'red' },
+};
+export const AUTONOMY = {
+  1: { label: 'En desarrollo (apoyo total)', easy: 'Necesito ayuda', variant: 'red' },
+  2: { label: 'Apoyo puntual', easy: 'Necesito un poco de ayuda', variant: 'amber' },
+  3: { label: 'Autónomo/a con supervisión', easy: 'Lo hago casi solo/a', variant: 'blue' },
+  4: { label: 'Plenamente autónomo/a', easy: '¡Lo hago solo/a!', variant: 'green' },
+};
+export const IPI_STATUS = {
+  borrador: { label: 'Borrador', variant: 'gray' },
+  enviado: { label: 'Pendiente de validar', variant: 'amber' },
+  validado: { label: 'Validado', variant: 'green' },
+  devuelto: { label: 'Devuelto para revisar', variant: 'red' },
+};
+export const PHASE_STATUS = {
+  pendiente: { label: 'Pendiente', variant: 'gray' },
+  en_curso: { label: 'En curso', variant: 'blue' },
+  conseguido: { label: 'Conseguido', variant: 'green' },
+};
+export const COMPANY_STATUS = {
+  en_espera: { label: 'En espera', variant: 'gray' },
+  contactada: { label: 'Contactada', variant: 'blue' },
+  propuesta: { label: 'Propuesta presentada', variant: 'violet' },
+  colabora: { label: 'Colabora', variant: 'green' },
+  no_colabora: { label: 'No colabora', variant: 'red' },
+};
+export const ENTITY_TYPES = {
+  ordinaria: 'Empresa ordinaria',
+  cee: 'Centro Especial de Empleo',
+  insercion: 'Empresa de Inserción',
+  ong: 'ONG',
+};
+export const CONTACT_KINDS = { visita: 'Visita', llamada: 'Llamada', correo: 'Correo', reunion: 'Reunión' };
+export const REFERRAL_STATUS = {
+  abierta: { label: 'En curso', variant: 'amber' },
+  cerrada: { label: 'Finalizada', variant: 'green' },
 };
 export const ACHIEVEMENT = {
   1: { label: 'No conseguido', variant: 'red' },

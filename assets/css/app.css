@@ -1016,3 +1016,182 @@ a.kpi:hover { border-color: var(--brand-200); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
+
+/* ==========================================================================
+   Agencia ALMA-Talent: expediente, formularios estructurados, CRM y DUA
+   ========================================================================== */
+
+.type-taller { background: var(--teal-100); color: var(--teal-800); }
+.type-acogida { background: var(--violet-100); color: var(--violet-700); }
+.type-bae { background: var(--brand-100); color: var(--brand-800); }
+.type-empresa { background: var(--amber-100); color: var(--amber-700); }
+
+.section-title { display: flex; align-items: center; gap: 8px; font-size: 16px; margin: 6px 4px 10px; color: var(--text); }
+.section-title .icon { width: 18px; height: 18px; color: var(--teal-700); }
+.text-danger { color: var(--red-700); font-weight: 600; }
+
+/* Formularios en dos columnas en pantallas anchas */
+.form-cols { grid-template-columns: 1fr; }
+.form-cols > legend { grid-column: 1 / -1; }
+.field-full { grid-column: 1 / -1; }
+@media (min-width: 720px) {
+  .form-cols { grid-template-columns: 1fr 1fr; }
+}
+fieldset.form-grid { border: 0; padding: 0; margin: 0; min-width: 0; }
+fieldset.form-grid + fieldset.form-grid { margin-top: 22px; }
+.form-actions { gap: 8px; flex-wrap: wrap; }
+
+.seg-wrap { flex-wrap: wrap; }
+.check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.check { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--surface); cursor: pointer; font-size: 14px; }
+.check input { width: 20px; height: 20px; accent-color: var(--brand-600); flex: none; }
+.check:has(input:checked) { border-color: var(--brand-600); background: var(--brand-50); }
+
+.likert { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.likert textarea, .field .likert textarea { min-height: 56px; }
+.matrix { display: grid; gap: 6px; }
+.matrix-row { display: grid; grid-template-columns: 1fr; gap: 6px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.matrix-head { display: none; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+@media (min-width: 720px) {
+  .matrix-row { grid-template-columns: minmax(160px, 1.2fr) auto 2fr; }
+  .matrix-head { display: grid; }
+}
+
+.rows-editor { display: grid; gap: 8px; }
+.row-item { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; padding: 12px 44px 12px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.row-item .field label { font-size: 12px; }
+.row-item [data-row-del] { position: absolute; top: 6px; right: 6px; }
+
+.kv-wide { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)) !important; }
+.kv-full { grid-column: 1 / -1; }
+.mini-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 4px; }
+.mini-table th, .mini-table td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
+.mini-table th { font-size: 12px; color: var(--muted); }
+
+/* Expediente */
+.file-tabs { width: 100%; overflow-x: auto; flex-wrap: nowrap; }
+.file-tabs button { flex: 1 0 auto; justify-content: center; }
+.file-tabs .icon { width: 16px; height: 16px; }
+.profile-head { flex-wrap: wrap; }
+.profile-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+
+.signatures, .sig-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+@media (min-width: 720px) { .signatures, .sig-grid { grid-template-columns: 1fr 1fr; } }
+.signature { margin: 0; border: 1px solid var(--border); border-radius: 12px; padding: 10px; background: #fff; }
+.signature img { display: block; width: 100%; height: 120px; object-fit: contain; }
+.signature-empty { height: 120px; display: grid; place-items: center; color: #94a3b8; font-style: italic; }
+.signature figcaption { font-size: 13px; color: #475569; border-top: 1px solid #e3e8ef; padding-top: 6px; margin-top: 6px; }
+.sig-canvas { display: block; width: 100%; height: 180px; background: #fff; border: 2px dashed var(--border-strong); border-radius: 12px; touch-action: none; cursor: crosshair; }
+
+.phase-table td, .phase-table th { font-size: 13px; vertical-align: top; min-width: 120px; }
+.phase-edit { display: grid; gap: 10px; }
+.phase-card { border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.phase-card summary { display: flex; align-items: center; gap: 8px; padding: 12px 14px; cursor: pointer; list-style: none; }
+.phase-card summary::-webkit-details-marker { display: none; }
+.phase-card[open] summary { border-bottom: 1px solid var(--border); }
+.phase-card > .form-grid { padding: 14px; }
+.phase-card textarea, .field .phase-card textarea, .phase-card .field textarea { min-height: 64px; }
+
+/* Cuaderno de campo */
+.ind-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.ind { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 4px 4px 4px 10px; border: 1px solid var(--border); border-radius: 999px; }
+.ind-grid { display: grid; gap: 8px; }
+.ind-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.ind-row > span { font-size: 14px; font-weight: 600; }
+.feedback-list { display: grid; gap: 8px; }
+.feedback { display: flex; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--teal-50); }
+.feedback .icon { color: var(--teal-700); flex: none; margin-top: 2px; }
+.feedback p { margin-bottom: 4px; }
+.autonomy-chart { width: 100%; height: 130px; display: block; margin-top: 6px; }
+
+/* Panel de la docente */
+.alert-row { text-decoration: none; color: inherit; border-radius: 10px; }
+.alert-row:hover { background: var(--overlay-hover); }
+.alert-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; flex: none; background: #eef1f5; color: #475569; }
+.alert-red .alert-icon { background: var(--red-100); color: var(--red-700); }
+.alert-amber .alert-icon { background: var(--amber-100); color: var(--amber-700); }
+.alert-blue .alert-icon { background: var(--brand-100); color: var(--brand-800); }
+.alert-row > .icon:last-child { color: var(--faint); flex: none; }
+
+/* Empresas */
+.kpis-sm { margin-bottom: 14px; }
+.company-card { display: flex; flex-direction: column; gap: 6px; }
+.company-card .icon { width: 14px; height: 14px; vertical-align: -2px; }
+.timeline { display: grid; gap: 0; }
+.timeline-item { padding: 12px 0 12px 16px; border-left: 3px solid var(--brand-200); margin-left: 6px; }
+.timeline-item + .timeline-item { border-top: 1px solid var(--border); }
+
+/* Vista de la persona usuaria: Lectura Fácil / DUA */
+.easy { font-size: 18px; }
+.easy .card { padding: 20px; }
+.easy h2 { font-size: 26px; }
+.easy h3 { display: flex; align-items: center; gap: 10px; font-size: 20px; margin-bottom: 12px; }
+.easy h3 .icon { width: 26px; height: 26px; color: var(--teal-700); }
+.easy-hello { display: flex; align-items: center; gap: 16px; }
+.easy-hello p { color: var(--text-2); margin-top: 4px; }
+.easy-big { font-size: 24px; font-weight: 800; color: var(--brand-800); }
+.easy-people { display: flex; flex-wrap: wrap; gap: 16px; }
+.easy-person { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.easy-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.easy-steps li { display: flex; gap: 14px; align-items: flex-start; padding: 14px; border-radius: 14px; background: var(--surface-2); border: 2px solid var(--border); }
+.easy-steps li p { margin-bottom: 4px; }
+.easy-step-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; flex: none; background: #eef1f5; color: #475569; }
+.easy-step-icon .icon { width: 26px; height: 26px; }
+.easy-steps .ok { border-color: var(--green-600); }
+.easy-steps .ok .easy-step-icon { background: var(--green-100); color: var(--green-700); }
+.easy-steps .doing .easy-step-icon { background: var(--brand-100); color: var(--brand-800); }
+.easy-sessions { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.easy-sessions li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.easy-sessions li > span:first-child { min-width: 70px; color: var(--muted); }
+.stars { display: inline-flex; gap: 2px; }
+.stars .icon { width: 26px; height: 26px; color: #cbd4e1; }
+.stars .icon.on { color: #f59e0b; fill: #f59e0b; }
+.easy-menu .switch { font-size: 18px; min-height: 60px; }
+.easy-menu .switch input { transform: scale(1.3); }
+.easy-exit { min-height: 64px; font-size: 20px; }
+.role-user .tabbar a { font-size: 14px; }
+.role-user .tabbar .icon { width: 28px; height: 28px; }
+
+/* Alto contraste (DUA): texto y bordes más marcados, foco muy visible */
+:root[data-contrast="high"] {
+  --text: #000;
+  --text-2: #000;
+  --muted: #1f2937;
+  --faint: #374151;
+  --border: #1f2937;
+  --border-strong: #000;
+  --bg: #fff;
+  --surface: #fff;
+  --surface-2: #fff;
+  --brand-600: #0b5d1e;
+  --brand-700: #064e16;
+  --brand-800: #033b10;
+}
+:root[data-contrast="high"][data-theme="dark"] {
+  --text: #fff;
+  --text-2: #fff;
+  --muted: #e5e7eb;
+  --faint: #d1d5db;
+  --border: #e5e7eb;
+  --border-strong: #fff;
+  --bg: #000;
+  --surface: #000;
+  --surface-2: #0a0a0a;
+  --brand-600: #4ade80;
+  --brand-700: #86efac;
+  --brand-800: #bbf7d0;
+}
+:root[data-contrast="high"] .card,
+:root[data-contrast="high"] .input,
+:root[data-contrast="high"] .badge { border: 2px solid var(--border); }
+:root[data-contrast="high"] :focus-visible { outline: 4px solid #f59e0b !important; outline-offset: 2px; }
+
+/* Documentos para PDF */
+.report-sign-img img { display: block; height: 70px; max-width: 100%; object-fit: contain; margin-bottom: 4px; }
+.report-section .info-block { margin-top: 14px; }
+.report-section .info-block h4 { font-size: 13pt; color: #166534; margin-bottom: 6px; }
+.report-section .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; }
+.report-section .kv dt { font-size: 8.5pt; color: #5f6f84; text-transform: uppercase; }
+.report-section .kv dd { margin: 0; font-size: 10pt; }
+.report-section .icon { display: none; }
+.report .small { font-size: 9pt; }

@@ -1,22 +1,23 @@
-// Vistas de la trabajadora (alumna de Integración Social).
-import { get, post, postForm, apiUrl } from '../api.js?v=2';
+// Vistas del preparador/a laboral (alumnado de 1.º GS Integración Social).
+import { get, post, postForm, apiUrl } from '../api.js?v=3';
 import {
   esc, icon, badge, avatar, avatarStack, progressBar, statusPill, emptyState, skeleton, options,
   toast, confirmDialog, busy, formValues, showFormError, fmt, isoDate, addDays, weekStart, poll, debounce, compressImage,
-  TYPES, ACHIEVEMENT, AREAS,
-} from '../ui.js?v=2';
+  TYPES, ACHIEVEMENT, AREAS, WORKSHOPS, INDICATORS, INDICATOR_VALUES, AUTONOMY, SUPPORTS, IPI_STATUS,
+} from '../ui.js?v=3';
 import {
-  interventionCard, bindEntryClicks, openInterventionDetail, clientProfileHTML, bindClientProfile, openSOS,
+  interventionCard, bindEntryClicks, openInterventionDetail, openSOS,
   openIncidentForm, incidentCard, announcementCard, objectiveCard, openObjectiveProgress, openObjectiveLogs,
-  weekNavHTML, canOfferInstall, installApp, themeToggleItem, bindThemeToggle,
-} from './shared.js?v=2';
+  weekNavHTML, canOfferInstall, installApp, themeToggleItem, contrastToggleItem, bindThemeToggle,
+} from './shared.js?v=3';
+import { renderClientFile } from './agency.js?v=3';
 
 export const workerNav = {
   tabs: [
     { path: '/inicio', label: 'Inicio', icon: 'home' },
-    { path: '/usuarios', label: 'Usuarios', icon: 'users' },
-    { path: '/objetivos', label: 'Objetivos', icon: 'target' },
-    { path: '/diario', label: 'Diario', icon: 'book' },
+    { path: '/usuarios', label: 'Personas', icon: 'users' },
+    { path: '/diario', label: 'Cuaderno', icon: 'book' },
+    { path: '/empresas', label: 'Empresas', icon: 'building' },
     { path: '/mas', label: 'Más', icon: 'menu' },
   ],
   sidebar: [
@@ -24,10 +25,11 @@ export const workerNav = {
       { path: '/inicio', label: 'Inicio y fichaje', icon: 'home' },
       { path: '/fichajes', label: 'Mis fichajes', icon: 'clock' },
     ] },
-    { group: 'Trabajo', items: [
-      { path: '/usuarios', label: 'Mis usuarios', icon: 'users' },
-      { path: '/objetivos', label: 'Objetivos', icon: 'target' },
-      { path: '/diario', label: 'Diario de intervenciones', icon: 'book' },
+    { group: 'Agencia', items: [
+      { path: '/usuarios', label: 'Personas usuarias', icon: 'users' },
+      { path: '/diario', label: 'Cuaderno de campo', icon: 'book' },
+      { path: '/empresas', label: 'Prospección de empresas', icon: 'building' },
+      { path: '/objetivos', label: 'Objetivos semanales', icon: 'target' },
       { path: '/incidencias', label: 'Incidencias', icon: 'alert' },
     ] },
     { group: 'Entidad', items: [
@@ -80,7 +82,7 @@ function mountClock(el, initial, ctx, onChange) {
         ${statusPill(st)}
         <span class="clock-date">${s ? `Entrada a las ${fmt.time(s.clock_in)}` : 'Control de presencia'}</span>
       </div>
-      ${s?.stale ? `<div class="notice notice-warning">${icon('alert')}<span>Tienes una jornada abierta desde el ${fmt.date(s.work_date)}. Ficha la salida y avisa a Dirección para que corrija la hora real.</span></div>` : ''}
+      ${s?.stale ? `<div class="notice notice-warning">${icon('alert')}<span>Tienes una jornada abierta desde el ${fmt.date(s.work_date)}. Ficha la salida y avisa a la docente para que corrija la hora real.</span></div>` : ''}
       <div class="clock-time" data-t>00:00:00</div>
       <div class="clock-sub" data-sub></div>
       ${actions}
@@ -226,7 +228,7 @@ async function home(ctx) {
     const nudge = $('[data-nudge]');
     let msg = '';
     if (!d.teams.length) {
-      msg = `<div class="notice notice-warning">${icon('info')}<span>Todavía no tienes cuadrilla asignada. Dirección te asignará a un usuario del programa IFC+21.</span></div>`;
+      msg = `<div class="notice notice-warning">${icon('info')}<span>Todavía no tienes binomio asignado. La docente te asignará a una persona usuaria del programa IFC+21 / CFGB.</span></div>`;
     } else if (d.clock.shift?.status === 'working' && d.stats.today_interventions === 0) {
       msg = `<div class="notice notice-info">${icon('book')}<span>Recuerda registrar en el diario las intervenciones de hoy. <a href="#/diario/nuevo">Nuevo registro</a></span></div>`;
     }
@@ -241,7 +243,7 @@ async function home(ctx) {
             <div class="mini-obj-sub">${esc(o.client_name || o.team_name)} · ${esc(AREAS[o.area] || '')}</div>
             ${progressBar(o.progress)}
           </div>`).join('') + (d.objectives.length > 4 ? `<p class="small muted" style="margin-top:8px">Y ${d.objectives.length - 4} más…</p>` : '')
-      : emptyState({ icon: 'target', title: 'Sin objetivos esta semana', text: 'Dirección aún no ha asignado objetivos a tu cuadrilla.' });
+      : emptyState({ icon: 'target', title: 'Sin objetivos esta semana', text: 'La docente aún no ha asignado objetivos a tu binomio.' });
 
     const withClient = d.teams.filter((t) => t.client_id);
     $('[data-clients]').innerHTML = withClient.length
@@ -259,7 +261,7 @@ async function home(ctx) {
             </div>
             ${icon('right')}
           </a>`).join('')
-      : `<div class="card">${emptyState({ icon: 'users', title: 'Sin usuarios asignados', text: 'Cuando Dirección te asigne a una cuadrilla, verás aquí a su usuario.' })}</div>`;
+      : `<div class="card">${emptyState({ icon: 'users', title: 'Sin personas usuarias asignadas', text: 'Cuando la docente te asigne a un binomio, verás aquí a la persona usuaria.' })}</div>`;
 
     $('[data-stats]').innerHTML = [
       ['Horas esta semana', fmt.hours(d.clock.week_seconds)],
@@ -313,18 +315,18 @@ async function home(ctx) {
 }
 
 // ---------------------------------------------------------------------------
-// Usuarios asignados
+// Personas usuarias asignadas
 // ---------------------------------------------------------------------------
 
 async function clientsList(ctx) {
   const list = await get('clients.list');
   if (!ctx.isActive()) return;
   if (!list.length) {
-    ctx.el.innerHTML = `<div class="card">${emptyState({ icon: 'users', title: 'No tienes usuarios asignados', text: 'Dirección te asignará a una cuadrilla con un usuario del programa IFC+21.' })}</div>`;
+    ctx.el.innerHTML = `<div class="card">${emptyState({ icon: 'users', title: 'No tienes personas usuarias asignadas', text: 'La docente te asignará a un binomio con una persona usuaria del programa IFC+21 / CFGB.' })}</div>`;
     return;
   }
   ctx.el.innerHTML = `
-    <div class="notice notice-info" style="margin-bottom:14px">${icon('lock')}<span>Información confidencial. Consulta las fichas solo para el desempeño de tus funciones y no compartas sus datos.</span></div>
+    <div class="notice notice-info" style="margin-bottom:14px">${icon('lock')}<span>Información confidencial (LOPD/RGPD). Consulta los expedientes solo para el desempeño de tus funciones y no compartas sus datos.</span></div>
     <div class="client-cards">
       ${list.map((c) => {
         const age = fmt.age(c.birth_date);
@@ -333,12 +335,13 @@ async function clientsList(ctx) {
             ${avatar(c.name, '#0B7A6E', 'lg')}
             <div class="client-card-body">
               <strong>${esc(c.name)}</strong>
-              <span class="sub">${esc([c.code, c.group_name, age != null ? `${age} años` : ''].filter(Boolean).join(' · '))}</span>
+              <span class="sub">${esc([c.code, c.program, WORKSHOPS[c.workshop], age != null ? `${age} años` : ''].filter(Boolean).join(' · '))}</span>
               ${c.support_summary ? `<span class="sub" style="margin-top:4px">${esc(c.support_summary)}</span>` : ''}
               <div class="client-card-flags">
+                ${badge(c.interview_status === 'completa' ? 'Entrevista hecha' : 'Entrevista pendiente', c.interview_status === 'completa' ? 'green' : 'gray', 'message')}
+                ${badge(`IPI: ${IPI_STATUS[c.ipi_status]?.label || 'sin empezar'}`, IPI_STATUS[c.ipi_status]?.variant || 'gray', 'map')}
                 ${c.has_allergies ? badge('Alergias', 'red', 'alert') : ''}
                 ${c.has_medication ? badge('Medicación', 'blue', 'pill') : ''}
-                ${c.teams.map((t) => badge(t.name, 'gray', 'users')).join('')}
               </div>
             </div>
             ${icon('right')}
@@ -348,17 +351,7 @@ async function clientsList(ctx) {
 }
 
 async function clientDetail(ctx) {
-  const c = await get('clients.get', { id: ctx.params.id });
-  if (!ctx.isActive()) return;
-  ctx.setTitle(c.name, 'Ficha de usuario');
-  ctx.el.innerHTML = `
-    <div class="has-sos">
-      ${clientProfileHTML(c)}
-      <a class="btn btn-secondary btn-block" style="margin-top:14px" href="#/diario/nuevo?cliente=${c.id}">${icon('edit')} Nuevo registro para ${esc(c.name.split(' ')[0])}</a>
-    </div>
-    <button type="button" class="sos-fab" data-sos>${icon('siren')} Protocolo de emergencia (SOS)</button>`;
-  bindClientProfile(ctx.el, { navigate: ctx.navigate });
-  ctx.el.querySelector('[data-sos]').addEventListener('click', () => openSOS(c));
+  await renderClientFile(ctx);
 }
 
 // ---------------------------------------------------------------------------
@@ -379,7 +372,7 @@ async function objectives(ctx) {
             <div class="team-title"><span class="swatch" style="background:${esc(objs[0].team_color)}"></span><h3>${esc(objs[0].team_name)}</h3><span>${esc(objs[0].client_name || '')}</span></div>
             ${objs.map((o) => objectiveCard(o)).join('')}
           </section>`).join('')
-      : `<div class="card">${emptyState({ icon: 'target', title: 'Sin objetivos esta semana', text: 'Cuando Dirección marque los objetivos semanales de tu cuadrilla, aparecerán aquí para que registres el progreso.' })}</div>`;
+      : `<div class="card">${emptyState({ icon: 'target', title: 'Sin objetivos esta semana', text: 'Cuando la docente marque los objetivos semanales de tu binomio, aparecerán aquí para que registres el progreso.' })}</div>`;
     ctx.el.innerHTML = `${weekNavHTML(week)}${list}`;
   };
   render();
@@ -399,7 +392,7 @@ async function objectives(ctx) {
 }
 
 // ---------------------------------------------------------------------------
-// Diario de intervenciones
+// Cuaderno de campo
 // ---------------------------------------------------------------------------
 
 async function diary(ctx) {
@@ -427,7 +420,7 @@ async function diary(ctx) {
       : `<div class="card">${emptyState({
         icon: 'book',
         title: type ? 'No hay registros de este tipo' : 'Tu diario está vacío',
-        text: 'Registra cada intervención con tus usuarios para que Dirección pueda revisarla y evaluarla.',
+        text: 'Registra cada sesión con tus personas usuarias para que la docente pueda revisarla y evaluarla.',
         action: `<a class="btn btn-primary" href="#/diario/nuevo">${icon('plus')} Crear un registro</a>`,
       })}</div>`;
   };
@@ -464,11 +457,11 @@ async function diaryForm(ctx) {
   if (!ctx.isActive()) return;
 
   if (existing && (existing.user_id !== ctx.user.id || existing.evaluation)) {
-    ctx.el.innerHTML = `<div class="card">${emptyState({ icon: 'lock', title: 'Este registro no se puede editar', text: existing.evaluation ? 'Ya ha sido evaluado por Dirección.' : 'Solo quien lo redactó puede modificarlo.', action: '<a class="btn btn-secondary" href="#/diario">Volver al diario</a>' })}</div>`;
+    ctx.el.innerHTML = `<div class="card">${emptyState({ icon: 'lock', title: 'Este registro no se puede editar', text: existing.evaluation ? 'Ya ha sido evaluado por la docente.' : 'Solo quien lo redactó puede modificarlo.', action: '<a class="btn btn-secondary" href="#/diario">Volver al cuaderno</a>' })}</div>`;
     return;
   }
   if (!clients.length) {
-    ctx.el.innerHTML = `<div class="card">${emptyState({ icon: 'users', title: 'No tienes usuarios asignados', text: 'Necesitas pertenecer a una cuadrilla con un usuario asignado para registrar intervenciones.' })}</div>`;
+    ctx.el.innerHTML = `<div class="card">${emptyState({ icon: 'users', title: 'No tienes personas usuarias asignadas', text: 'Necesitas pertenecer a un binomio con una persona usuaria asignada para registrar en el cuaderno.' })}</div>`;
     return;
   }
 
@@ -477,16 +470,21 @@ async function diaryForm(ctx) {
   if (!existing) {
     try { draft = JSON.parse(localStorage.getItem(draftKey) || 'null'); } catch { draft = null; }
   }
+  const indFromDraft = (d) => Object.fromEntries(Object.keys(INDICATORS).map((k) => [k, d?.[`ind_${k}`] || '']));
   const v = existing
     ? {
       client_id: existing.client_id, date: existing.date, type: existing.type, objective_id: existing.objective_id || '',
       duration_min: existing.duration_min || '', description: existing.description, achievement: String(existing.achievement), highlighted: existing.highlighted,
+      workshop: existing.workshop || '', autonomy: existing.autonomy ? String(existing.autonomy) : '', supports: existing.supports || [], indicators: existing.indicators || {},
     }
     : {
-      client_id: clients.length === 1 ? clients[0].id : '', date: isoDate(), type: '', objective_id: '', duration_min: '', description: '', achievement: '', highlighted: false,
+      client_id: clients.length === 1 ? clients[0].id : '', date: isoDate(), type: 'taller', objective_id: '', duration_min: '', description: '', achievement: '', highlighted: false,
+      workshop: '', autonomy: '', supports: [],
       ...(draft || {}),
+      indicators: indFromDraft(draft),
       ...(ctx.query.cliente ? { client_id: ctx.query.cliente } : {}),
     };
+  if (!v.workshop) v.workshop = clients.find((c) => String(c.id) === String(v.client_id))?.workshop || '';
 
   ctx.el.innerHTML = `
     <form class="stack-lg" novalidate>
@@ -494,8 +492,8 @@ async function diaryForm(ctx) {
       <section class="card form-grid">
         <div class="field-row">
           <div class="field">
-            <label for="f-client">Usuario atendido <span class="req">*</span></label>
-            <select id="f-client" name="client_id">${options(clients.map((c) => [c.id, c.name + (c.code ? ` · ${c.code}` : '')]), v.client_id, { empty: 'Selecciona un usuario' })}</select>
+            <label for="f-client">Persona usuaria <span class="req">*</span></label>
+            <select id="f-client" name="client_id">${options(clients.map((c) => [c.id, c.name + (c.code ? ` · ${c.code}` : '')]), v.client_id, { empty: 'Selecciona una persona' })}</select>
           </div>
           <div class="field">
             <label for="f-date">Fecha <span class="req">*</span></label>
@@ -503,7 +501,7 @@ async function diaryForm(ctx) {
           </div>
         </div>
         <div class="field">
-          <span class="field-label">Tipo de intervención <span class="req">*</span></span>
+          <span class="field-label">Tipo de registro <span class="req">*</span></span>
           <div class="choice-grid">
             ${Object.entries(TYPES).map(([k, t]) => `
               <label class="choice"><input type="radio" name="type" value="${k}" ${v.type === k ? 'checked' : ''}>
@@ -515,7 +513,7 @@ async function diaryForm(ctx) {
           <div class="field">
             <label for="f-obj">Objetivo relacionado</label>
             <select id="f-obj" name="objective_id"><option value="">— Ninguno —</option></select>
-            <span class="hint">Objetivos de la cuadrilla en la semana de la fecha elegida.</span>
+            <span class="hint">Objetivos del binomio en la semana de la fecha elegida.</span>
           </div>
           <div class="field">
             <label for="f-dur">Duración (minutos)</label>
@@ -524,15 +522,49 @@ async function diaryForm(ctx) {
         </div>
       </section>
 
+      <section class="card form-grid" data-session>
+        <h3 class="fieldset-title">${icon('wrench')} Sesión de taller <span class="small muted" style="font-weight:500">· obligatoria en «Sesión de taller»</span></h3>
+        <div class="field">
+          <label for="f-ws">Taller</label>
+          <select id="f-ws" name="workshop">${options(WORKSHOPS, v.workshop, { empty: '— Sin taller —' })}</select>
+        </div>
+        <div class="field">
+          <span class="field-label">Indicadores operativos</span>
+          <div class="ind-grid">
+            ${Object.entries(INDICATORS).map(([k, l]) => `
+              <div class="ind-row"><span>${esc(l)}</span>
+                <div class="seg seg-sm" role="radiogroup" aria-label="${esc(l)}">
+                  ${Object.entries(INDICATOR_VALUES).map(([iv, x]) => `<label><input type="radio" name="ind_${k}" value="${iv}" ${v.indicators[k] === iv ? 'checked' : ''}>${esc(x.label)}</label>`).join('')}
+                </div>
+              </div>`).join('')}
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-label">Nivel de autonomía</span>
+          <div class="choice-grid">
+            ${Object.entries(AUTONOMY).map(([k, a]) => `
+              <label class="choice"><input type="radio" name="autonomy" value="${k}" ${String(v.autonomy) === k ? 'checked' : ''}>
+                ${badge(`${k} · ${a.label}`, a.variant)}<small>${['Necesita apoyo total', 'Apoyo en momentos concretos', 'Trabaja solo/a con supervisión', 'Trabaja de forma totalmente autónoma'][k - 1]}</small>
+              </label>`).join('')}
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-label">Registro de apoyos y SAAC</span>
+          <div class="check-grid">
+            ${Object.entries(SUPPORTS).map(([k, l]) => `<label class="check"><input type="checkbox" name="supports[]" value="${k}" ${(v.supports || []).includes(k) ? 'checked' : ''}><span>${esc(l)}</span></label>`).join('')}
+          </div>
+        </div>
+      </section>
+
       <section class="card form-grid">
         <div class="field">
-          <label for="f-desc">Descripción detallada <span class="req">*</span></label>
+          <label for="f-desc">Desarrollo, incidencias y observaciones <span class="req">*</span></label>
           <details class="guide">
             <summary>${icon('info')} Cómo redactar un buen registro</summary>
             <ul>
               <li><strong>Contexto:</strong> dónde, cuándo y quién participa.</li>
               <li><strong>Actuación:</strong> qué hiciste y qué apoyos utilizaste.</li>
-              <li><strong>Respuesta del usuario:</strong> conductas observables, sin juicios de valor.</li>
+              <li><strong>Respuesta de la persona usuaria:</strong> conductas observables, sin juicios de valor; imprevistos, bloqueos emocionales o logros a felicitar.</li>
               <li><strong>Valoración:</strong> qué ha funcionado y qué propones mejorar.</li>
               <li>Lenguaje profesional y respeto a la confidencialidad (iniciales o código).</li>
             </ul>
@@ -552,7 +584,7 @@ async function diaryForm(ctx) {
         </div>
         <label class="switch switch-card">
           <input type="checkbox" name="highlighted" ${v.highlighted ? 'checked' : ''}>
-          <span><strong>Incidencia destacada</strong><br><span class="small muted">Márcalo si ocurrió algo relevante que Dirección deba revisar con prioridad.</span></span>
+          <span><strong>Incidencia destacada</strong><br><span class="small muted">Márcalo si ocurrió algo relevante que la docente deba revisar con prioridad.</span></span>
         </label>
         <div class="field">
           <span class="field-label">Imagen (opcional)</span>
@@ -629,11 +661,15 @@ async function diaryForm(ctx) {
   form.addEventListener('input', () => { updateCount(); saveDraft(); });
   form.addEventListener('change', (e) => {
     if (e.target.name === 'client_id' || e.target.name === 'date') loadObjectives();
+    if (e.target.name === 'client_id') {
+      const ws = clients.find((c) => String(c.id) === e.target.value)?.workshop;
+      if (ws) form.workshop.value = ws;
+    }
     saveDraft();
   });
   form.querySelector('[data-template]').addEventListener('click', () => {
     if (desc.value.trim()) desc.value = desc.value.trimEnd() + '\n\n';
-    desc.value += 'Contexto: \n\nActuación: \n\nRespuesta del usuario: \n\nValoración y propuesta de mejora: ';
+    desc.value += 'Contexto: \n\nActuación y apoyos: \n\nRespuesta de la persona usuaria: \n\nIncidencias, logros y ajustes requeridos: ';
     desc.focus();
     updateCount();
   });
@@ -645,26 +681,39 @@ async function diaryForm(ctx) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const val = formValues(form);
-    const error = !val.client_id ? 'Selecciona el usuario atendido.'
-      : !val.date ? 'Indica la fecha de la intervención.'
-        : !val.type ? 'Selecciona el tipo de intervención.'
-          : val.description.trim().length < 30 ? 'La descripción debe tener al menos 30 caracteres.'
-            : !val.achievement ? 'Selecciona el nivel de logro.' : '';
+    const taller = val.type === 'taller';
+    const error = !val.client_id ? 'Selecciona la persona usuaria.'
+      : !val.date ? 'Indica la fecha.'
+        : !val.type ? 'Selecciona el tipo de registro.'
+          : taller && !val.workshop ? 'En una sesión de taller indica el taller.'
+            : taller && !val.autonomy ? 'En una sesión de taller indica el nivel de autonomía.'
+              : val.description.trim().length < 30 ? 'Las observaciones deben tener al menos 30 caracteres.'
+                : !val.achievement ? 'Selecciona el nivel de logro.' : '';
     if (error) { showFormError(form, error); return; }
     showFormError(form, '');
+
+    const indicators = {};
+    Object.keys(INDICATORS).forEach((k) => {
+      if (val[`ind_${k}`]) indicators[k] = val[`ind_${k}`];
+      delete val[`ind_${k}`];
+    });
+    const supports = val.supports || [];
+    delete val.supports;
 
     const btn = form.querySelector('[type=submit]');
     await busy(btn, async () => {
       const fd = new FormData();
       Object.entries(val).forEach(([k, x]) => fd.append(k, typeof x === 'boolean' ? (x ? '1' : '0') : x));
+      fd.append('indicators', JSON.stringify(indicators));
+      fd.append('supports', JSON.stringify(supports));
       if (existing) fd.append('id', existing.id);
       if (imageFile) fd.append('image', await compressImage(imageFile));
       if (removeImage) fd.append('remove_image', '1');
       try {
         const saved = await postForm('interventions.save', fd);
         try { localStorage.removeItem(draftKey); } catch { /* sin almacenamiento */ }
-        toast(existing ? 'Registro actualizado' : 'Intervención registrada correctamente', 'success');
-        if (saved.highlighted && !existing) toast('Dirección verá el registro marcado como incidencia destacada.', 'warning');
+        toast(existing ? 'Registro actualizado' : 'Registro guardado en el cuaderno de campo', 'success');
+        if (saved.highlighted && !existing) toast('La docente verá el registro marcado como incidencia destacada.', 'warning');
         ctx.navigate('/diario', { replace: true });
       } catch (err) {
         showFormError(form, err.message);
@@ -690,7 +739,7 @@ async function announcements(ctx) {
   const render = () => {
     ctx.el.innerHTML = items.length
       ? items.map((a) => announcementCard(a)).join('')
-      : `<div class="card">${emptyState({ icon: 'megaphone', title: 'No hay comunicados', text: 'Aquí aparecerán las noticias, recordatorios y cambios de protocolo que publique Dirección.' })}</div>`;
+      : `<div class="card">${emptyState({ icon: 'megaphone', title: 'No hay comunicados', text: 'Aquí aparecerán las noticias, recordatorios y cambios de protocolo que publique la docente.' })}</div>`;
   };
   render();
 
@@ -722,11 +771,11 @@ async function incidents(ctx) {
   if (!ctx.isActive()) return;
   ctx.el.innerHTML = `
     <div class="page-actions">
-      <p class="muted small" style="flex:1 1 220px">Incidencias que has comunicado a Dirección y su estado de seguimiento.</p>
+      <p class="muted small" style="flex:1 1 220px">Incidencias que has comunicado a la docente y su estado de seguimiento.</p>
       <button type="button" class="btn btn-danger" data-new>${icon('alert')} Reportar incidencia</button>
     </div>
     <div class="entries">
-      ${list.length ? list.map((i) => incidentCard(i)).join('') : `<div class="card">${emptyState({ icon: 'shield', title: 'No has reportado incidencias', text: 'Si ocurre algo relevante durante tu jornada, comunícalo aquí para que Dirección pueda hacer el seguimiento.' })}</div>`}
+      ${list.length ? list.map((i) => incidentCard(i)).join('') : `<div class="card">${emptyState({ icon: 'shield', title: 'No has reportado incidencias', text: 'Si ocurre algo relevante durante tu jornada, comunícalo aquí para que la docente pueda hacer el seguimiento.' })}</div>`}
     </div>`;
   ctx.el.querySelector('[data-new]').addEventListener('click', () => openIncidentForm({ onSaved: () => ctx.reload() }));
 }
@@ -757,7 +806,7 @@ async function myShifts(ctx) {
           <span class="avatar sm" style="--av:${s.status === 'closed' ? '#94a3b8' : '#16a34a'}">${icon('clock')}</span>
           <div class="list-item-body">
             <div class="list-item-title">${fmt.dateWeek(s.work_date)}</div>
-            <div class="list-item-sub">${fmt.time(s.clock_in)} – ${s.clock_out ? fmt.time(s.clock_out) : 'en curso'} · ${s.pauses_count} ${s.pauses_count === 1 ? 'pausa' : 'pausas'} (${fmt.duration(s.paused_seconds)})${s.closed_by_admin ? ' · cerrada por Dirección' : ''}</div>
+            <div class="list-item-sub">${fmt.time(s.clock_in)} – ${s.clock_out ? fmt.time(s.clock_out) : 'en curso'} · ${s.pauses_count} ${s.pauses_count === 1 ? 'pausa' : 'pausas'} (${fmt.duration(s.paused_seconds)})${s.closed_by_admin ? ' · cerrada por la docente' : ''}</div>
           </div>
           <div style="text-align:right;display:grid;gap:4px;justify-items:end">
             <strong class="nowrap">${fmt.duration(s.worked_seconds)}</strong>
@@ -791,11 +840,12 @@ async function more(ctx) {
     <section class="card card-flush" style="margin-top:14px">
       <ul class="menu-list">
         ${themeToggleItem()}
+        ${contrastToggleItem()}
         ${canOfferInstall() ? `<li><button type="button" data-install>${icon('phoneApp')} Instalar la aplicación en este dispositivo<span class="chev">${icon('right')}</span></button></li>` : ''}
         <li><button type="button" class="danger" data-logout>${icon('logout')} Cerrar sesión</button></li>
       </ul>
     </section>
-    <p class="small muted" style="text-align:center;margin-top:20px">Integración Social · Aplicación de trabajo<br>La información de esta aplicación es confidencial.</p>`;
+    <p class="small muted" style="text-align:center;margin-top:20px">Agencia Simulada ALMA-Talent · CIFP Tony Gallardo<br>La información de esta aplicación es confidencial.</p>`;
 
   bindThemeToggle(ctx.el);
   ctx.el.querySelector('[data-install]')?.addEventListener('click', installApp);
@@ -805,12 +855,12 @@ async function more(ctx) {
 export const workerRoutes = [
   { path: '/inicio', title: 'Inicio', render: home },
   { path: '/usuarios', title: 'Mis usuarios', render: clientsList },
-  { path: '/usuarios/:id', title: 'Ficha de usuario', nav: '/usuarios', back: '/usuarios', render: clientDetail },
+  { path: '/usuarios/:id', title: 'Expediente', nav: '/usuarios', back: '/usuarios', render: clientDetail },
   { path: '/objetivos', title: 'Objetivos semanales', render: objectives },
-  { path: '/diario', title: 'Diario de intervenciones', render: diary },
-  { path: '/diario/nuevo', title: 'Nuevo registro', nav: '/diario', back: '/diario', render: diaryForm },
+  { path: '/diario', title: 'Cuaderno de campo', subtitle: 'Seguimiento diario en taller', render: diary },
+  { path: '/diario/nuevo', title: 'Nuevo registro del cuaderno', nav: '/diario', back: '/diario', render: diaryForm },
   { path: '/diario/editar/:id', title: 'Editar registro', nav: '/diario', back: '/diario', render: diaryForm },
-  { path: '/avisos', title: 'Tablón de comunicados', subtitle: 'Avisos de Dirección para toda la plantilla', render: announcements },
+  { path: '/avisos', title: 'Tablón de comunicados', subtitle: 'Avisos de la docente para todo el equipo', render: announcements },
   { path: '/incidencias', title: 'Incidencias', render: incidents },
   { path: '/fichajes', title: 'Mis fichajes', render: myShifts },
   { path: '/mas', title: 'Mi perfil', render: more },

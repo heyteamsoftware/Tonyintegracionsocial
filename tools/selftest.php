@@ -116,6 +116,15 @@ try {
         must($r['user']['role'] === 'admin' && strlen($r['csrf']) === 40, 'entrada incorrecta');
         return 'uid ' . $r['user']['id'];
     });
+    check('La contraseña general sobrevive a entrar y salir', function () use (&$ids) {
+        $_SESSION = ['gate' => 1];
+        call('auth.enter', ['user_id' => $ids['admin']], 'POST', 'KEEP');
+        must(!empty($_SESSION['gate']), 'entrar borra la contraseña general de la sesión');
+        call('auth.logout', [], 'POST', 'KEEP');
+        must(!empty($_SESSION['gate']), 'salir borra la contraseña general de la sesión');
+        $_SESSION = [];
+        return null;
+    });
     check('Entrar con una cuenta inexistente', function () {
         return expect_error(function () { call('auth.enter', ['user_id' => 999999], 'POST'); }, 404);
     });
@@ -217,24 +226,34 @@ try {
     });
     check('Diario: registro, validación, evaluación y bloqueo', function () use (&$ids) {
         expect_error(function () use ($ids) {
-            call('interventions.save', ['client_id' => $ids['client'], 'date' => today(), 'type' => 'ocio', 'description' => 'corto', 'achievement' => 3], 'POST', $ids['w1']);
+            call('interventions.save', ['client_id' => $ids['client'], 'date' => today(), 'type' => 'acogida', 'description' => 'corto', 'achievement' => 3], 'POST', $ids['w1']);
         }, 400);
         expect_error(function () use ($ids) {
-            call('interventions.save', ['client_id' => $ids['client'], 'date' => today(), 'type' => 'ocio', 'description' => str_repeat('texto ', 10), 'achievement' => 3], 'POST', $ids['w3']);
+            call('interventions.save', ['client_id' => $ids['client'], 'date' => today(), 'type' => 'acogida', 'description' => str_repeat('texto ', 10), 'achievement' => 3], 'POST', $ids['w3']);
         }, 403);
+        // Sesión de taller sin taller ni autonomía: se rechaza.
+        expect_error(function () use ($ids) {
+            call('interventions.save', ['client_id' => $ids['client'], 'date' => today(), 'type' => 'taller', 'description' => str_repeat('texto ', 10), 'achievement' => 3], 'POST', $ids['w1']);
+        }, 400);
         $it = call('interventions.save', [
-            'client_id' => $ids['client'], 'date' => today(), 'type' => 'autonomia', 'objective_id' => $ids['objective'],
-            'duration_min' => 45, 'description' => 'Contexto: cafetería. Actuación: apoyo verbal para pagar con monedas.', 'achievement' => 3, 'highlighted' => '1',
+            'client_id' => $ids['client'], 'date' => today(), 'type' => 'taller', 'objective_id' => $ids['objective'],
+            'duration_min' => 45, 'description' => 'Contexto: almacén. Actuación: modelado para etiquetar cajas con pictogramas.', 'achievement' => 3, 'highlighted' => '1',
+            'workshop' => 'almacen', 'autonomy' => 2,
+            'indicators' => json_encode(['puntualidad' => 'si', 'asistencia' => 'parcial', 'inventado' => 'si', 'uniforme_epis' => 'raro']),
+            'supports' => json_encode(['modelado', 'pictogramas_qr', 'otra_cosa']),
         ], 'POST', $ids['w1']);
         must($it['highlighted'] && $it['team_id'] === $ids['team'] && $it['objective_id'] === $ids['objective'], 'registro incompleto');
-        $edited = call('interventions.save', ['id' => $it['id'], 'client_id' => $ids['client'], 'date' => today(), 'type' => 'autonomia', 'description' => $it['description'] . ' Editado.', 'achievement' => 4], 'POST', $ids['w1']);
+        must($it['workshop'] === 'almacen' && $it['autonomy'] === 2, 'taller o autonomía no guardados');
+        must((array)$it['indicators'] === ['puntualidad' => 'si', 'asistencia' => 'parcial'], 'indicadores mal filtrados: ' . json_encode($it['indicators']));
+        must($it['supports'] === ['modelado', 'pictogramas_qr'], 'apoyos mal filtrados: ' . json_encode($it['supports']));
+        $edited = call('interventions.save', ['id' => $it['id'], 'client_id' => $ids['client'], 'date' => today(), 'type' => 'taller', 'workshop' => 'almacen', 'autonomy' => 2, 'description' => $it['description'] . ' Editado.', 'achievement' => 4], 'POST', $ids['w1']);
         must($edited['achievement'] === 4 && !$edited['highlighted'], 'edición incorrecta');
         $mate = call('interventions.get', ['id' => $it['id']], 'GET', $ids['w2']);
         must($mate['evaluation'] === null, 'compañera ve evaluación');
         $ev = call('interventions.evaluate', ['intervention_id' => $it['id'], 'objectivity' => 4, 'relevance' => 3, 'language' => 3, 'completeness' => 2, 'feedback' => 'Bien'], 'POST', $ids['admin']);
         must(abs($ev['evaluation']['score'] - 7.5) < 0.001, 'nota incorrecta: ' . $ev['evaluation']['score']);
         expect_error(function () use ($ids, $it) {
-            call('interventions.save', ['id' => $it['id'], 'client_id' => $ids['client'], 'date' => today(), 'type' => 'ocio', 'description' => str_repeat('texto ', 10), 'achievement' => 2], 'POST', $ids['w1']);
+            call('interventions.save', ['id' => $it['id'], 'client_id' => $ids['client'], 'date' => today(), 'type' => 'acogida', 'description' => str_repeat('texto ', 10), 'achievement' => 2], 'POST', $ids['w1']);
         }, 409);
         expect_error(function () use ($ids, $it) { call('interventions.delete', ['id' => $it['id']], 'POST', $ids['w1']); }, 409);
         $pending = call('interventions.list', ['eval' => 'pending'], 'GET', $ids['admin']);
@@ -263,6 +282,116 @@ try {
         call('clients.list', [], 'GET', $ids['admin']);
         call('auth.me', [], 'GET', $ids['w1']);
         return 'en turno ' . $live['kpis']['working'];
+    });
+    check('Cifrado: salud y perfil se guardan cifrados y se leen en claro', function () use (&$ids) {
+        $raw = row('SELECT allergies, profile_enc FROM clients WHERE id = ?', [$ids['client']]);
+        must(strpos((string)$raw['allergies'], SEAL_PREFIX) === 0, 'las alergias no están cifradas en la base');
+        $c = call('clients.get', ['id' => $ids['client']], 'GET', $ids['w1']);
+        must($c['allergies'] === 'Polen', 'no se descifran las alergias');
+        // El perfilado lo completa la preparadora del binomio (no otra).
+        $payload = ['id' => $ids['client'], 'name' => 'Test Usuario', 'code' => 'T-1', 'allergies' => 'Polen', 'crisis_protocol' => "Paso 1\nPaso 2",
+            'program' => 'IFC+21', 'workshop' => 'almacen', 'profile' => ['health' => ['job_impact' => 'Necesita pausas cortas', 'types' => ['intelectual']], 'personal' => ['nif' => '00000000T'], 'Mala-Clave' => 'x']];
+        call('clients.save', $payload, 'POST', $ids['w1']);
+        expect_error(function () use ($ids, $payload) { call('clients.save', $payload, 'POST', $ids['w3']); }, 403);
+        expect_error(function () use ($ids) { call('clients.save', ['name' => 'Nueva'], 'POST', $ids['w1']); }, 403);
+        $raw = row('SELECT profile_enc, workshop FROM clients WHERE id = ?', [$ids['client']]);
+        must(strpos((string)$raw['profile_enc'], SEAL_PREFIX) === 0 && strpos((string)$raw['profile_enc'], '00000000T') === false, 'el perfil no está cifrado');
+        $c = call('clients.get', ['id' => $ids['client']], 'GET', $ids['admin']);
+        must($c['profile']['health']['job_impact'] === 'Necesita pausas cortas' && $raw['workshop'] === 'almacen', 'perfil no guardado');
+        must(!isset($c['profile']['Mala-Clave']), 'se aceptó una clave no válida en el perfil');
+        return 'AES-256-GCM';
+    });
+    check('Entrevista diagnóstica: guardar, completar y permisos', function () use (&$ids) {
+        $r = call('interviews.save', ['client_id' => $ids['client'], 'status' => 'completa', 'data' => ['competencies' => ['bae' => ['score' => 3, 'note' => 'Envía CV con apoyo']], 'bae' => ['means' => ['cv' => ['used' => 'si', 'result' => '2 respuestas']]]]], 'POST', $ids['w1']);
+        must($r['status'] === 'completa' && $r['data']->competencies['bae']['score'] === 3, 'entrevista no guardada');
+        must(strpos((string)val('SELECT data_enc FROM interviews WHERE client_id = ?', [$ids['client']]), SEAL_PREFIX) === 0, 'entrevista sin cifrar');
+        expect_error(function () use ($ids) { call('interviews.get', ['client_id' => $ids['client']], 'GET', $ids['w3']); }, 403);
+        return null;
+    });
+    check('IPI: pacto, firmas, envío, bloqueo, devolución y validación', function () use (&$ids) {
+        $sig = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+        $phases = [];
+        foreach (['conseguido', 'conseguido', 'en_curso', 'pendiente', 'inventado'] as $i => $st) {
+            $phases[] = ['objective' => "Objetivo fase " . ($i + 1), 'action' => 'Acción', 'status' => $st];
+        }
+        $base = ['client_id' => $ids['client'], 'pact' => ['start_date' => today(), 'next_appointment' => date('Y-m-d', strtotime('+3 days')), 'eca' => 'si'], 'phases' => $phases];
+        $r = call('ipi.save', $base, 'POST', $ids['w1']);
+        must($r['phases_done'] === 2 && $r['phases'][4]['status'] === 'pendiente', 'fases mal contadas o estado inválido aceptado');
+        expect_error(function () use ($ids) { call('ipi.submit', ['client_id' => $ids['client']], 'POST', $ids['w1']); }, 400);
+        expect_error(function () use ($ids, $base) { call('ipi.save', $base + ['signature_user' => 'data:image/png;base64,<script>'], 'POST', $ids['w1']); }, 400);
+        call('ipi.save', $base + ['signature_user' => $sig, 'signature_prep' => $sig], 'POST', $ids['w1']);
+        must(call('ipi.submit', ['client_id' => $ids['client']], 'POST', $ids['w1'])['status'] === 'enviado', 'no se envió');
+        expect_error(function () use ($ids, $base) { call('ipi.save', $base, 'POST', $ids['w1']); }, 409);
+        expect_error(function () use ($ids) { call('ipi.review', ['client_id' => $ids['client'], 'decision' => 'validar'], 'POST', $ids['w1']); }, 403);
+        expect_error(function () use ($ids) { call('ipi.review', ['client_id' => $ids['client'], 'decision' => 'devolver'], 'POST', $ids['admin']); }, 400);
+        must(call('ipi.review', ['client_id' => $ids['client'], 'decision' => 'devolver', 'note' => 'Concreta la fase 3'], 'POST', $ids['admin'])['status'] === 'devuelto', 'no se devolvió');
+        $again = call('ipi.save', $base + ['signature_user' => $sig, 'signature_prep' => $sig], 'POST', $ids['w2']);
+        must($again['status'] === 'borrador' && $again['signed_at'] !== null, 'la compañera de binomio no pudo corregirlo');
+        call('ipi.submit', ['client_id' => $ids['client']], 'POST', $ids['w2']);
+        $v = call('ipi.review', ['client_id' => $ids['client'], 'decision' => 'validar'], 'POST', $ids['admin']);
+        must($v['status'] === 'validado' && $v['validated_by_name'] === 'Test Dirección', 'no se validó');
+        must(strpos((string)val('SELECT data_enc FROM ipis WHERE client_id = ?', [$ids['client']]), SEAL_PREFIX) === 0, 'IPI sin cifrar');
+        return "fases conseguidas {$v['phases_done']}/5";
+    });
+    check('Derivaciones externas (motivo cifrado)', function () use (&$ids) {
+        $list = call('referrals.save', ['client_id' => $ids['client'], 'target_center' => 'Salud Mental', 'reason' => 'Valoración especializada', 'review_date' => date('Y-m-d', strtotime('-1 day'))], 'POST', $ids['w1']);
+        must(count($list) === 1 && $list[0]['reason'] === 'Valoración especializada', 'derivación no guardada');
+        must(strpos((string)val('SELECT reason_enc FROM referrals WHERE id = ?', [$list[0]['id']]), SEAL_PREFIX) === 0, 'motivo sin cifrar');
+        expect_error(function () use ($ids) { call('referrals.list', ['client_id' => $ids['client']], 'GET', $ids['w3']); }, 403);
+        expect_error(function () use ($ids) { call('referrals.save', ['client_id' => $ids['client'], 'target_center' => 'X'], 'POST', $ids['w1']); }, 400);
+        return null;
+    });
+    check('Empresas: ficha, análisis de puesto, bitácora y estado', function () use (&$ids) {
+        $c = call('companies.save', ['trade_name' => 'Test Empresa Isleta', 'entity_type' => 'cee', 'status' => 'en_espera', 'job' => ['physical' => '0-2', 'pace' => 'media'], 'env' => ['noise' => '3']], 'POST', $ids['w1']);
+        must($c['prospector_id'] === $ids['w1'] && $c['job']->physical === '0-2', 'empresa mal guardada');
+        expect_error(function () use ($c) { call('companies.save', ['id' => $c['id'], 'trade_name' => 'X', 'status' => 'no_colabora'], 'POST', $c['prospector_id']); }, 400);
+        expect_error(function () use ($ids) { call('companies.save', ['trade_name' => 'X', 'email' => 'no-es-correo'], 'POST', $ids['admin']); }, 400);
+        $d = call('companies.contact', ['company_id' => $c['id'], 'contact_date' => date('Y-m-d', strtotime('-2 days')), 'kind' => 'visita', 'summary' => 'Presentación de la agencia', 'follow_up_date' => date('Y-m-d', strtotime('-1 day'))], 'POST', $ids['w1']);
+        must($d['status'] === 'contactada' && count($d['contacts']) === 1, 'bitácora o cambio de estado');
+        expect_error(function () use ($c, $ids) { call('companies.delete', ['id' => $c['id']], 'POST', $ids['w1']); }, 403);
+        $ids['company'] = $c['id'];
+        must(count(array_filter(call('companies.list', [], 'GET', $ids['w2']), function ($x) use ($c) { return $x['id'] === $c['id'] && $x['follow_up_date']; })) === 1, 'no aparece en el directorio común');
+        return null;
+    });
+    check('Roles: docente de taller y persona usuaria', function () use (&$ids) {
+        expect_error(function () use ($ids) { call('users.save', ['name' => 'Taller sin taller', 'role' => 'support'], 'POST', $ids['admin']); }, 400);
+        expect_error(function () use ($ids) { call('users.save', ['name' => 'Usuaria sin ficha', 'role' => 'user'], 'POST', $ids['admin']); }, 400);
+        $sup = call('users.save', ['name' => 'Test Taller Almacén', 'role' => 'support', 'workshop' => 'almacen'], 'POST', $ids['admin'])['id'];
+        $sup2 = call('users.save', ['name' => 'Test Taller Madera', 'role' => 'support', 'workshop' => 'carpinteria'], 'POST', $ids['admin'])['id'];
+        $usr = call('users.save', ['name' => 'Test Persona', 'role' => 'user', 'client_id' => $ids['client']], 'POST', $ids['admin'])['id'];
+        $roster = call('auth.roster', [], 'GET');
+        must(in_array($sup, array_column($roster['supports'], 'id'), true) && in_array($usr, array_column($roster['persons'], 'id'), true), 'roles nuevos ausentes del acceso');
+
+        $cards = call('support.clients', [], 'GET', $sup);
+        $mine = array_values(array_filter($cards, function ($x) use ($ids) { return $x['id'] === $ids['client']; }));
+        must(count($mine) === 1 && $mine[0]['job_impact'] === 'Necesita pausas cortas' && !isset($mine[0]['profile']), 'el taller no ve las necesidades de apoyo');
+        $detail = call('support.client', ['id' => $ids['client']], 'GET', $sup);
+        must(count($detail['entries']) >= 1 && $detail['entries'][0]['evaluation'] === null, 'el taller no debe ver evaluaciones');
+        expect_error(function () use ($ids, $sup2) { call('support.client', ['id' => $ids['client']], 'GET', $sup2); }, 403);
+        expect_error(function () use ($sup) { call('clients.list', [], 'GET', $sup); }, 403);
+        expect_error(function () use ($sup) { call('interventions.list', [], 'GET', $sup); }, 403);
+        $fb = call('feedback.add', ['client_id' => $ids['client'], 'intervention_id' => $ids['intervention'], 'body' => 'Buen uso de los EPIs hoy'], 'POST', $sup);
+        must(count($fb) === 1, 'feedback no guardado');
+        expect_error(function () use ($ids) { call('feedback.add', ['client_id' => $ids['client'], 'body' => 'Hola hola'], 'POST', $ids['w1']); }, 403);
+        must(count(call('interventions.get', ['id' => $ids['intervention']], 'GET', $ids['w1'])['feedback']) === 1, 'la preparadora no ve el feedback del taller');
+
+        $me = call('me.summary', [], 'GET', $usr);
+        must($me['linked'] && count($me['objectives']) === 5 && $me['sessions'][0]['autonomy'] === 2 && $me['next_appointment'] !== null, 'vista de la persona usuaria incompleta');
+        must(!isset($me['profile']) && !isset($me['nif']), 'la vista de la persona usuaria no debe exponer el perfil');
+        expect_error(function () use ($usr) { call('clients.list', [], 'GET', $usr); }, 403);
+        expect_error(function () use ($usr) { call('support.clients', [], 'GET', $usr); }, 403);
+        expect_error(function () use ($ids) { call('me.summary', [], 'GET', $ids['w1']); }, 403);
+        return "taller=$sup persona=$usr";
+    });
+    check('Cuadro de mando de la agencia (admin.agency)', function () use (&$ids) {
+        $a = call('admin.agency', [], 'GET', $ids['admin']);
+        must($a['kpis']['ipi_validated'] >= 1 && $a['kpis']['companies_contacted'] >= 1, 'kpis');
+        $kinds = array_column($a['alerts'], 'kind');
+        must(in_array('company', $kinds, true) && in_array('referral', $kinds, true) && in_array('appointment', $kinds, true), 'faltan alertas: ' . implode(',', $kinds));
+        expect_error(function () use ($ids) { call('admin.agency', [], 'GET', $ids['w1']); }, 403);
+        $csv = export_rows('companies', '2000-01-01', today(), null);
+        must(count($csv[1]) >= 1, 'exportación de empresas vacía');
+        return count($a['alerts']) . ' alertas';
     });
     check('Curso académico: se asigna solo y aparece en el listado', function () use (&$ids) {
         $year = current_academic_year();

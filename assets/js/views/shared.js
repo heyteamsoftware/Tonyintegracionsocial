@@ -1,11 +1,12 @@
-// Componentes comunes a trabajadoras y Dirección.
-import { get, post, apiUrl, session } from '../api.js?v=2';
+// Componentes comunes a preparadoras, docente y docentes de taller.
+import { get, post, apiUrl, session } from '../api.js?v=3';
 import {
   esc, nl2br, icon, badge, avatar, typeChip, progressBar, emptyState, skeleton, excerpt, options, linkifyPhones,
   modal, toast, confirmDialog, busy, formValues, showFormError, bindTabs, fmt, scoreClass, weekStart, addDays, localDateTimeValue,
   ACHIEVEMENT, AREAS, OBJ_STATUS, ANN_CATEGORIES, INC_SEVERITY, INC_CATEGORY, INC_STATUS, RUBRIC, LEVEL_NAMES,
-  getTheme, setTheme,
-} from '../ui.js?v=2';
+  WORKSHOPS, AUTONOMY, INDICATORS, INDICATOR_VALUES, SUPPORTS, LOGO,
+  getTheme, setTheme, getContrast, setContrast,
+} from '../ui.js?v=3';
 
 // ---------------------------------------------------------------------------
 // Preferencias (tema)
@@ -24,16 +25,83 @@ export function themeToggleItem() {
     </li>`;
 }
 
+/** Alto contraste (DUA). Lo enlaza bindThemeToggle() junto al modo oscuro. */
+export function contrastToggleItem() {
+  return `
+    <li>
+      <label class="switch" style="padding:12px 16px" data-contrast-toggle>
+        ${icon('contrast')}
+        <span style="flex:1">Alto contraste</span>
+        <input type="checkbox" ${getContrast() ? 'checked' : ''} aria-label="Activar alto contraste">
+      </label>
+    </li>`;
+}
+
 export function bindThemeToggle(root) {
   root.querySelector('[data-theme-toggle] input')?.addEventListener('change', (e) => {
     setTheme(e.target.checked ? 'dark' : 'light');
     const ic = e.target.closest('label').querySelector('.icon');
     ic?.replaceWith(document.createRange().createContextualFragment(icon(e.target.checked ? 'moon' : 'sun')).firstChild);
   });
+  root.querySelector('[data-contrast-toggle] input')?.addEventListener('change', (e) => setContrast(e.target.checked));
 }
 
 // ---------------------------------------------------------------------------
-// Diario de intervenciones
+// Documentos imprimibles (PDF con «Guardar como PDF» del navegador)
+// ---------------------------------------------------------------------------
+
+export function reportHeader(title, subtitle = '') {
+  return `
+    <header class="report-head">
+      ${LOGO}
+      <div><h1>${esc(title)}</h1><p>${esc(subtitle || 'Agencia Simulada ALMA-Talent · CIFP Tony Gallardo')}</p></div>
+      <div class="report-meta">Generado: ${fmt.dateTime(new Date())}<br>Por: ${esc(session.user?.name || '')}</div>
+    </header>`;
+}
+
+export const REPORT_FOOT = '<p class="report-foot">Documento generado por la plataforma de la Agencia Simulada ALMA-Talent. Contiene datos personales protegidos (LOPD/RGPD): úsalo solo para el expediente del centro o la entidad destinataria.</p>';
+
+export function printDocument(html) {
+  const area = document.getElementById('print-area');
+  area.innerHTML = html;
+  document.body.classList.add('printing');
+  const done = () => {
+    document.body.classList.remove('printing');
+    area.innerHTML = '';
+    window.removeEventListener('afterprint', done);
+  };
+  window.addEventListener('afterprint', done);
+  toast('En el diálogo de impresión elige «Guardar como PDF».', 'info', { ms: 5000 });
+  setTimeout(() => window.print(), 50);
+}
+
+// ---------------------------------------------------------------------------
+// Cuaderno de campo: piezas comunes
+// ---------------------------------------------------------------------------
+
+export function autonomyBadge(level) {
+  const a = AUTONOMY[level];
+  return a ? badge(`Autonomía ${level} · ${a.label}`, a.variant) : '';
+}
+
+export function indicatorsHTML(ind = {}) {
+  const keys = Object.keys(INDICATORS).filter((k) => ind && ind[k]);
+  if (!keys.length) return '<span class="muted">—</span>';
+  return `<div class="ind-list">${keys.map((k) => `<span class="ind"><span>${esc(INDICATORS[k])}</span>${badge(INDICATOR_VALUES[ind[k]]?.label || ind[k], INDICATOR_VALUES[ind[k]]?.variant || 'gray')}</span>`).join('')}</div>`;
+}
+
+export const supportsText = (list = []) => (list || []).map((k) => SUPPORTS[k] || k).join(', ');
+
+export function feedbackListHTML(list = []) {
+  return `<div class="feedback-list">${list.map((f) => `
+    <div class="feedback">
+      ${icon('message')}
+      <div><p>${nl2br(f.body)}</p><span class="small muted">${esc(f.author_name || 'Taller')}${f.author_workshop ? ` · ${esc(WORKSHOPS[f.author_workshop] || '')}` : ''} · ${fmt.dateTime(f.created_at)}</span></div>
+    </div>`).join('')}</div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Cuaderno de campo
 // ---------------------------------------------------------------------------
 
 export function scorePill(score) {
@@ -47,6 +115,7 @@ export function interventionCard(it, { showAuthor = false, showEval = true, extr
     <article class="card entry ${it.highlighted ? 'entry-flag' : ''}" data-entry="${it.id}" tabindex="0" role="button" aria-label="Ver registro de ${esc(it.client_name)} del ${esc(fmt.date(it.date))}">
       <div class="entry-top">
         ${typeChip(it.type)}
+        ${it.workshop ? badge(WORKSHOPS[it.workshop] || it.workshop, 'gray', 'wrench') : ''}
         ${it.highlighted ? badge('Incidencia destacada', 'red', 'flag') : ''}
         <span class="entry-date">${fmt.dateWeek(it.date)}</span>
       </div>
@@ -56,7 +125,7 @@ export function interventionCard(it, { showAuthor = false, showEval = true, extr
       </h3>
       <p class="entry-text">${esc(excerpt(it.description, 200))}</p>
       <div class="entry-foot">
-        ${badge(a.label, a.variant)}
+        ${it.autonomy ? badge(`Autonomía ${it.autonomy}/4`, AUTONOMY[it.autonomy]?.variant || 'gray', 'star') : badge(a.label, a.variant)}
         ${it.has_image ? `<span class="meta">${icon('image')}Imagen</span>` : ''}
         ${it.objective_title ? `<span class="meta">${icon('target')}${esc(excerpt(it.objective_title, 38))}</span>` : ''}
         <span class="spacer"></span>
@@ -82,10 +151,10 @@ export function evaluationHTML(it) {
   if (!e) {
     return `
       <div class="row">${icon('clipboard')}<strong>Evaluación</strong><span class="spacer"></span>${badge('Pendiente de evaluar', 'gray')}</div>
-      <p class="small muted" style="margin-top:6px">Dirección revisará este registro con la rúbrica de calidad profesional.</p>`;
+      <p class="small muted" style="margin-top:6px">La docente revisará este registro con la rúbrica de calidad profesional.</p>`;
   }
   return `
-    <div class="row">${icon('clipboard')}<strong>Evaluación de Dirección</strong><span class="spacer"></span>${scorePill(e.score)}</div>
+    <div class="row">${icon('clipboard')}<strong>Evaluación docente</strong><span class="spacer"></span>${scorePill(e.score)}</div>
     <div class="crit-bars" style="margin-top:12px">
       ${RUBRIC.map((c) => `
         <div class="crit-bar">
@@ -95,12 +164,12 @@ export function evaluationHTML(it) {
         </div>`).join('')}
     </div>
     ${e.feedback ? `<div class="notice notice-info" style="margin-top:12px">${icon('message')}<div><strong>Retroalimentación</strong><br>${nl2br(e.feedback)}</div></div>` : ''}
-    <p class="small muted" style="margin-top:8px">Evaluado por ${esc(e.evaluator_name || 'Dirección')} · ${fmt.dateTime(e.evaluated_at)}</p>`;
+    <p class="small muted" style="margin-top:8px">Evaluado por ${esc(e.evaluator_name || 'la docente')} · ${fmt.dateTime(e.evaluated_at)}</p>`;
 }
 
 export async function openInterventionDetail(id, { onChanged, navigate } = {}) {
   const isAdmin = session.user.role === 'admin';
-  const m = modal({ title: 'Registro de intervención', size: 'lg', body: skeleton([40, 140, 90]) });
+  const m = modal({ title: 'Registro del cuaderno de campo', size: 'lg', body: skeleton([40, 140, 90]) });
   let it;
   try {
     it = await get('interventions.get', { id });
@@ -118,18 +187,29 @@ export async function openInterventionDetail(id, { onChanged, navigate } = {}) {
       <div class="stack-lg">
         <div class="row">${typeChip(it.type)} ${badge(a.label, a.variant)} ${it.highlighted ? badge('Incidencia destacada', 'red', 'flag') : ''}</div>
         <dl class="kv">
-          <div><dt>Usuario atendido</dt><dd>${esc(it.client_name)}${it.client_code ? ` <span class="muted">· ${esc(it.client_code)}</span>` : ''}</dd></div>
+          <div><dt>Persona usuaria</dt><dd>${esc(it.client_name)}${it.client_code ? ` <span class="muted">· ${esc(it.client_code)}</span>` : ''}</dd></div>
           <div><dt>Fecha</dt><dd>${fmt.dateLong(it.date)}</dd></div>
-          <div><dt>Redactado por</dt><dd>${esc(it.user_name)}</dd></div>
-          <div><dt>Cuadrilla</dt><dd>${esc(it.team_name || '—')}</dd></div>
-          <div><dt>Objetivo vinculado</dt><dd>${esc(it.objective_title || '—')}</dd></div>
+          <div><dt>Preparador/a</dt><dd>${esc(it.user_name)}</dd></div>
+          <div><dt>Binomio</dt><dd>${esc(it.team_name || '—')}</dd></div>
+          <div><dt>Taller</dt><dd>${esc(WORKSHOPS[it.workshop] || '—')}</dd></div>
           <div><dt>Duración</dt><dd>${it.duration_min ? `${it.duration_min} min` : '—'}</dd></div>
+          <div><dt>Objetivo vinculado</dt><dd>${esc(it.objective_title || '—')}</dd></div>
+          <div><dt>Nivel de autonomía</dt><dd>${it.autonomy ? autonomyBadge(it.autonomy) : '—'}</dd></div>
         </dl>
         <section>
-          <h4 class="field-label" style="margin-bottom:6px">Descripción de la intervención</h4>
+          <h4 class="field-label" style="margin-bottom:6px">Indicadores operativos</h4>
+          ${indicatorsHTML(it.indicators)}
+        </section>
+        <section>
+          <h4 class="field-label" style="margin-bottom:6px">Apoyos y SAAC aplicados</h4>
+          <p>${supportsText(it.supports) ? esc(supportsText(it.supports)) : '<span class="muted">—</span>'}</p>
+        </section>
+        <section>
+          <h4 class="field-label" style="margin-bottom:6px">Desarrollo, incidencias y observaciones</h4>
           <div class="prose">${nl2br(it.description)}</div>
         </section>
         ${imgSrc ? `<section><h4 class="field-label" style="margin-bottom:6px">Imagen adjunta</h4><img class="entry-image" loading="lazy" alt="Imagen adjunta al registro" src="${imgSrc}"></section>` : ''}
+        ${(it.feedback || []).length ? `<section><h4 class="field-label" style="margin-bottom:6px">Feedback del taller</h4>${feedbackListHTML(it.feedback)}</section>` : ''}
         ${(isAdmin || isAuthor) ? `<section class="card" style="background:var(--surface-2)">${evaluationHTML(it)}</section>` : ''}
         <p class="small muted">Registrado el ${fmt.dateTime(it.created_at)}${it.updated_at ? ` · última edición ${fmt.dateTime(it.updated_at)}` : ''}</p>
         <div class="row" style="justify-content:flex-end">
@@ -161,10 +241,10 @@ export async function openInterventionDetail(id, { onChanged, navigate } = {}) {
 const QUICK_FEEDBACK = [
   'Buena descripción objetiva de los hechos.',
   'Evita juicios de valor: describe conductas observables.',
-  'Incluye la respuesta del usuario a la intervención.',
+  'Incluye la respuesta de la persona usuaria.',
   'Relaciona la actuación con el objetivo de la semana.',
   'Añade una valoración y una propuesta de mejora.',
-  'Cuida la confidencialidad: usa iniciales o el código del usuario.',
+  'Cuida la confidencialidad: usa iniciales o el código de la persona.',
   'Emplea terminología técnica propia del ámbito.',
 ];
 
@@ -247,98 +327,10 @@ export function openRubric(it, { onSaved, hasNext = false } = {}) {
 // Ficha de usuario IFC+21 y protocolo SOS
 // ---------------------------------------------------------------------------
 
-const hasText = (v) => typeof v === 'string' && v.trim() !== '';
-const textBlock = (v, empty = 'Sin información registrada.') => (hasText(v)
+export const hasText = (v) => typeof v === 'string' && v.trim() !== '';
+export const textBlock = (v, empty = 'Sin información registrada.') => (hasText(v)
   ? `<div class="prose">${nl2br(v)}</div>`
   : `<p class="prose prose-empty">${esc(empty)}</p>`);
-
-export function clientProfileHTML(c, { admin = false } = {}) {
-  const age = fmt.age(c.birth_date);
-  const id = `cp${c.id}`;
-  const sub = [c.code, c.group_name, age != null ? `${age} años` : ''].filter(Boolean).map(esc).join(' · ');
-  const health = (hasText(c.allergies) || hasText(c.medication)) ? `
-    <div class="health-strip">
-      ${hasText(c.allergies) ? `<div class="health-alert allergy">${icon('alert')}<div><strong>Alergias</strong><p>${esc(c.allergies)}</p></div></div>` : ''}
-      ${hasText(c.medication) ? `<div class="health-alert meds">${icon('pill')}<div><strong>Medicación</strong><p>${esc(c.medication)}</p></div></div>` : ''}
-    </div>` : '';
-
-  const teams = (c.teams || []).map((t) => `
-    <div class="list-item">
-      <span class="avatar sm" style="--av:${esc(t.color)}">${icon('users')}</span>
-      <div class="list-item-body">
-        <div class="list-item-title">${esc(t.name)}</div>
-        <div class="team-members">${(t.members || []).map((mb) => `<span class="member-chip">${avatar(mb.name, mb.color, 'xs')}${esc(mb.name)}</span>`).join('')}</div>
-      </div>
-    </div>`).join('');
-
-  const objectives = (c.objectives || []).map((o) => `
-    <div class="mini-obj">
-      <div class="mini-obj-title">${esc(o.title)}</div>
-      <div class="mini-obj-sub">${esc(AREAS[o.area] || o.area)} · ${esc(OBJ_STATUS[o.status]?.label || o.status)}</div>
-      ${progressBar(o.progress)}
-    </div>`).join('');
-
-  const recent = (c.recent || []).map((r) => `
-    <div class="list-item" data-entry="${r.id}" style="cursor:pointer">
-      ${avatar(r.user_name, r.user_color, 'sm')}
-      <div class="list-item-body">
-        <div class="row" style="gap:6px">${typeChip(r.type)}${Number(r.highlighted) ? badge('Destacada', 'red', 'flag') : ''}<span class="small muted">${fmt.dateShort(r.date)} · ${esc(r.user_name)}</span></div>
-        <div class="list-item-sub" style="margin-top:4px">${esc(excerpt(r.excerpt, 140))}</div>
-      </div>
-    </div>`).join('');
-
-  return `
-    <div class="stack">
-      <section class="card profile-head">
-        ${avatar(c.name, '#0B7A6E', 'xl')}
-        <div>
-          <h2>${esc(c.name)}</h2>
-          ${sub ? `<p class="sub">${sub}</p>` : ''}
-          ${admin
-            ? (c.active ? '' : `<div style="margin-top:6px">${badge('Ficha desactivada', 'gray')}</div>`)
-            : `<span class="readonly-note">${icon('lock')} Ficha de solo lectura · Información confidencial</span>`}
-        </div>
-      </section>
-      ${health}
-      <div data-tabs class="stack">
-        <div class="seg seg-block" role="tablist" aria-label="Secciones de la ficha">
-          <button type="button" role="tab" aria-controls="${id}-g" class="active">General</button>
-          <button type="button" role="tab" aria-controls="${id}-a">Apoyos</button>
-          <button type="button" role="tab" aria-controls="${id}-s">Salud</button>
-          <button type="button" role="tab" aria-controls="${id}-e">Equipo</button>
-        </div>
-        <div class="tab-panels">
-          <section class="card" role="tabpanel" id="${id}-g">
-            <div class="info-block"><h4>${icon('info')} Datos generales</h4>${textBlock(c.general_info)}</div>
-            <div class="info-block"><h4>${icon('message')} Comunicación</h4>${textBlock(c.communication)}</div>
-            <div class="info-block"><h4>${icon('sparkles')} Intereses y motivadores</h4>${textBlock(c.interests)}</div>
-          </section>
-          <section class="card" role="tabpanel" id="${id}-a" hidden>
-            <div class="info-block"><h4>${icon('heart')} Necesidades de apoyo</h4>${textBlock(c.support_needs)}</div>
-            <div class="info-block"><h4>${icon('alert')} Señales de alerta</h4>${textBlock(c.crisis_signs)}</div>
-            <div class="info-block"><h4>${icon('activity')} Posibles desencadenantes</h4>${textBlock(c.crisis_triggers)}</div>
-          </section>
-          <section class="card" role="tabpanel" id="${id}-s" hidden>
-            <div class="info-block"><h4>${icon('alert')} Alergias</h4>${textBlock(c.allergies, 'No constan alergias.')}</div>
-            <div class="info-block"><h4>${icon('pill')} Medicación</h4>${textBlock(c.medication, 'No consta medicación.')}</div>
-            <div class="info-block"><h4>${icon('heart')} Otras observaciones de salud</h4>${textBlock(c.health_notes)}</div>
-            <div class="info-block"><h4>${icon('phone')} Contacto de emergencia</h4>${hasText(c.emergency_contact) ? `<div class="prose">${linkifyPhones(c.emergency_contact)}</div>` : textBlock('')}</div>
-          </section>
-          <section class="card" role="tabpanel" id="${id}-e" hidden>
-            <div class="info-block"><h4>${icon('users')} Cuadrilla asignada</h4>${teams ? `<div class="list">${teams}</div>` : textBlock('', 'Sin cuadrilla asignada.')}</div>
-            <div class="info-block"><h4>${icon('target')} Objetivos de esta semana</h4>${objectives || textBlock('', 'No hay objetivos para esta semana.')}</div>
-            <div class="info-block"><h4>${icon('book')} Últimos registros del equipo</h4>${recent ? `<div class="list">${recent}</div>` : textBlock('', 'Todavía no hay registros.')}</div>
-          </section>
-        </div>
-      </div>
-    </div>`;
-}
-
-export function bindClientProfile(container, { navigate } = {}) {
-  const tabs = container.querySelector('[data-tabs]');
-  if (tabs) bindTabs(tabs);
-  bindEntryClicks(container, (id) => openInterventionDetail(id, { navigate }));
-}
 
 const DEFAULT_PROTOCOL = [
   'Mantén la calma. Habla despacio, con voz tranquila y frases cortas.',
@@ -361,7 +353,7 @@ export function openSOS(c) {
     <a class="btn btn-danger btn-lg btn-block" href="tel:112">${icon('phone')} Llamar al 112</a>
     <section class="sos-section">
       <h3>${specific ? 'Pasos de actuación' : 'Pautas generales de actuación'}</h3>
-      ${specific ? '' : '<p class="small muted" style="margin-bottom:8px">Esta ficha no tiene protocolo específico: sigue las pautas generales y avisa a Dirección.</p>'}
+      ${specific ? '' : '<p class="small muted" style="margin-bottom:8px">Esta ficha no tiene protocolo específico: sigue las pautas generales y avisa a la docente.</p>'}
       <ol class="sos-steps">${(specific ? steps : DEFAULT_PROTOCOL).map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
     </section>
     ${lines(c.crisis_avoid).length ? `<section class="sos-section sos-avoid"><h3>Qué NO hacer</h3>${list(c.crisis_avoid)}</section>` : ''}
@@ -381,7 +373,7 @@ export function openSOS(c) {
       <h3>Contacto de emergencia</h3>
       <div class="sos-contact">${hasText(c.emergency_contact) ? linkifyPhones(c.emergency_contact) : '<span class="muted">No registrado. Contacta con Dirección.</span>'}</div>
     </section>
-    <button type="button" class="btn btn-secondary btn-lg btn-block sos-section" data-incident>${icon('file')} Registrar incidencia</button>`;
+    ${['admin', 'worker'].includes(session.user?.role) ? `<button type="button" class="btn btn-secondary btn-lg btn-block sos-section" data-incident>${icon('file')} Registrar incidencia</button>` : ''}`;
 
   const m = modal({
     title: 'Protocolo de emergencia',
@@ -390,7 +382,7 @@ export function openSOS(c) {
     headHTML: `<div class="sos-title" style="flex:1">${icon('siren')}<div><h2 style="font-size:18px">Protocolo de emergencia</h2><small>${esc(c.name)}${c.code ? ` · ${esc(c.code)}` : ''}</small></div></div>`,
     body,
   });
-  m.body.querySelector('[data-incident]').addEventListener('click', () => openIncidentForm({
+  m.body.querySelector('[data-incident]')?.addEventListener('click', () => openIncidentForm({
     clients: [{ id: c.id, name: c.name }], clientId: c.id, severity: 'alta',
   }));
 }
@@ -669,7 +661,7 @@ export async function openGlobalSearch(ctx) {
     title: 'Buscar',
     size: 'lg',
     body: `
-      <input class="input" type="search" placeholder="Nombre de una alumna o de un usuario IFC+21…" data-gs-input autocomplete="off" aria-label="Buscar">
+      <input class="input" type="search" placeholder="Persona usuaria, preparador/a o empresa…" data-gs-input autocomplete="off" aria-label="Buscar">
       <div data-gs-results style="margin-top:14px">${skeleton([48, 48, 48])}</div>`,
     actions: [{ label: 'Cerrar' }],
   });
@@ -679,14 +671,16 @@ export async function openGlobalSearch(ctx) {
   let clients = [];
   let workers = [];
   let teams = [];
+  let companies = [];
   try {
-    const loads = [get('clients.list')];
+    const loads = [get('clients.list'), get('companies.list')];
     if (isAdmin) loads.push(get('users.list'), get('teams.list'));
     const loaded = await Promise.all(loads);
     clients = loaded[0];
+    companies = loaded[1].map((c) => ({ ...c, name: c.trade_name }));
     if (isAdmin) {
-      workers = loaded[1].filter((u) => u.role === 'worker');
-      teams = loaded[2];
+      workers = loaded[2].filter((u) => u.role === 'worker');
+      teams = loaded[3];
     }
   } catch (e) {
     results.innerHTML = `<p class="form-error">${esc(e.message)}</p>`;
@@ -700,8 +694,9 @@ export async function openGlobalSearch(ctx) {
     const mc = match(clients);
     const mw = isAdmin ? match(workers) : [];
     const mt = isAdmin ? match(teams) : [];
+    const me = match(companies);
 
-    if (!mc.length && !mw.length && !mt.length) {
+    if (!mc.length && !mw.length && !mt.length && !me.length) {
       results.innerHTML = emptyState({ icon: 'search', title: 'Sin resultados', text: 'Prueba con otro nombre.' });
       return;
     }
@@ -718,9 +713,10 @@ export async function openGlobalSearch(ctx) {
       rows.forEach((r) => wrap.appendChild(r));
       results.appendChild(wrap);
     };
-    addSection('Usuarios IFC+21', mc.map((c) => searchRow(c.name, c.code, '#0B7A6E', () => { m.close(); ctx.navigate(`/usuarios/${c.id}`); })));
-    addSection('Trabajadoras', mw.map((w) => searchRow(w.name, w.position, w.color, () => { m.close(); ctx.navigate(`/plantilla?q=${encodeURIComponent(w.name)}`); })));
-    addSection('Cuadrillas', mt.map((t) => searchRow(t.name, t.client_name, t.color, () => { m.close(); ctx.navigate('/cuadrillas'); })));
+    addSection('Personas usuarias', mc.map((c) => searchRow(c.name, [c.code, c.program].filter(Boolean).join(' · '), '#0B7A6E', () => { m.close(); ctx.navigate(`/usuarios/${c.id}`); })));
+    addSection('Empresas', me.map((c) => searchRow(c.name, c.sector, '#4338CA', () => { m.close(); ctx.navigate(`/empresas/${c.id}`); })));
+    addSection('Preparadores/as', mw.map((w) => searchRow(w.name, w.position, w.color, () => { m.close(); ctx.navigate(`/plantilla?q=${encodeURIComponent(w.name)}`); })));
+    addSection('Binomios', mt.map((t) => searchRow(t.name, t.client_name, t.color, () => { m.close(); ctx.navigate('/cuadrillas'); })));
   };
 
   input.addEventListener('input', () => render(input.value));

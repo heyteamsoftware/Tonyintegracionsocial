@@ -58,7 +58,14 @@ const objectives = [
 const ev = (o, r, l, c, fb) => ({ objectivity: o, relevance: r, language: l, completeness: c, score: ((o + r + l + c) / 16) * 10, feedback: fb, evaluator_name: 'Ana Martín', evaluated_at: stamp(200) });
 const mk = (id, uid, cid, date, type, ach, hl, desc, evaluation = null, minutes = 30) => {
   const w = workers.find((x) => x.id === uid); const c = clients.find((x) => x.id === cid); const t = teams.find((x) => x.client_id === cid);
-  return { id, user_id: uid, user_name: w.name, user_color: w.color, client_id: cid, client_name: c.name, client_code: c.code, team_id: t.id, team_name: t.name, objective_id: cid === 1 ? 1 : null, objective_title: cid === 1 ? objectives[0].title : null, date, type, duration_min: 45, description: desc, achievement: ach, highlighted: hl, has_image: false, created_at: stamp(minutes), updated_at: null, evaluation };
+  const TYPE_MAP = { conductual: 'acogida', autonomia: 'taller', ocio: 'taller', academico: 'bae' };
+  const t2 = TYPE_MAP[type] || type;
+  return {
+    id, user_id: uid, user_name: w.name, user_color: w.color, client_id: cid, client_name: c.name, client_code: c.code, team_id: t.id, team_name: t.name, objective_id: cid === 1 ? 1 : null, objective_title: cid === 1 ? objectives[0].title : null, date, type: t2, duration_min: 45, description: desc, achievement: ach, highlighted: hl, has_image: false, created_at: stamp(minutes), updated_at: null, evaluation,
+    workshop: t2 === 'taller' ? 'almacen' : '', autonomy: t2 === 'taller' ? Math.min(4, ach) : null,
+    indicators: t2 === 'taller' ? { puntualidad: 'si', asistencia: 'si', uniforme_epis: ach > 2 ? 'si' : 'parcial', herramientas_orden: 'parcial' } : {},
+    supports: t2 === 'taller' ? ['modelado', 'pictogramas_qr'] : [], feedback: id === 7 ? [{ id: 1, body: 'Muy bien con los EPIs; reforzar el orden del puesto.', author_name: 'Pepe Almacén', author_workshop: 'almacen', created_at: stamp(30) }] : [],
+  };
 };
 const interventions = [
   mk(8, 4, 2, day(0), 'conductual', 2, true, 'Contexto: asamblea de la mañana. Nerea interrumpe varias veces y levanta la voz cuando se le pide esperar. Actuación: se utiliza la tarjeta visual de turno y se le ofrece un rol de ayudante. Respuesta: se calma tras dos minutos y participa. Propuesta: anticipar la dinámica antes de empezar.', null, 6),
@@ -141,6 +148,83 @@ const routes = {
   'admin.report': () => ({ from: day(-11), to: day(0), generated_at: stamp(0), summary: workers.map((w, i) => ({ id: w.id, name: w.name, employee_code: `IS-00${i + 1}`, worked_seconds: 30 * 3600 - i * 3000, shifts: 8, days: 8, interventions: 10 - i, highlighted: i % 2, avg_achievement: 2.8, evaluated: 6 - i, avg_score: 7.4 - i * 0.3, incidents: i % 3, objective_updates: 5, by_type: { ocio: 2, autonomia: 4, academico: 2, conductual: 1 } })), detail: null }),
 };
 
+// --- Agencia ALMA-Talent ----------------------------------------------------
+clients.forEach((c, i) => Object.assign(c, { program: i === 2 ? 'CFGB' : 'IFC+21', workshop: ['almacen', 'restaurante', 'carpinteria'][i] }));
+clients[0].profile = {
+  personal: { full_name: 'Álex Rodríguez Pérez', nif: '00000000T', phone: '600 000 002', civil_status: 'soltero', dependents: 'Ninguna' },
+  emergency: { contact_name: 'Rosa Pérez', contact_relation: 'Madre', contact_phone: '600 000 001' },
+  health: { certificate: 'si', degree: '45', types: ['intelectual'], job_impact: 'Necesita instrucciones de un paso y anticipación de cambios.', saac: 'Pictogramas ARASAAC en el puesto.' },
+  benefits: { items: [{ type: 'Pensión no contributiva', amount: '520', frequency: 'mensual' }] },
+  education: { basic: ['fpb'], complementary: ['manipulador'] },
+  work: { items: [{ company: 'Supermercado del barrio', tasks: 'Reposición', start: '2024-03-01', end: '2024-06-30', reason: 'Fin de contrato' }] },
+  hobbies: { hobbies: 'Fútbol, música y autobuses.' },
+};
+const ipis = {
+  1: {
+    exists: true, status: 'enviado', review_note: null, client_name: 'Álex R.',
+    pact: { start_date: day(-20), next_appointment: day(3), preparer: 'Lucía Fernández, Marta Ruiz', candidate: 'Álex R.', eca: 'si', more_info: 'no', consent: ['educativos'] },
+    phases: [{ status: 'conseguido' }, { status: 'conseguido' }, { status: 'en_curso', due_date: day(20) }, {}, {}],
+    signature_user: '', signature_prep: '', signed_at: null, phases_done: 2, next_appointment: day(3), submitted_at: stamp(300), validated_at: null, validated_by_name: null, preparers: ['Lucía Fernández', 'Marta Ruiz'],
+  },
+};
+const interviews = { 1: { status: 'completa', data: { availability: { schedule: ['intensiva_m'], start: 'inmediata', geo: 'municipio' }, competencies: { bae: { score: 2, note: 'Necesita apoyo para enviar CV.' }, coping: { score: 3, note: '' } }, bae: { means: { cv: { used: 'si', result: '1 entrevista' }, sepe: { used: 'no' } }, time: '4 meses' } }, updated_at: stamp(500), updated_by_name: 'Lucía Fernández' } };
+let referrals = [{ id: 1, client_id: 1, origin_center: 'Agencia Simulada ALMA-Talent', technician: 'Lucía Fernández', target_center: 'Servicio Canario de Empleo', contact: 'Oficina Isleta', reason: 'Inscripción como demandante y orientación.', review_date: day(-1), status: 'abierta', author_name: 'Lucía Fernández', created_at: stamp(4000) }];
+const companies = [
+  { id: 1, trade_name: 'Hotel Puerto Isleta', legal_name: 'Puerto Isleta SL', cif: 'B00000000', address: 'C/ La Naval 1', postal_code: '35008', phone: '928 000 000', email: 'rrhh@example.com', web: '', sector: 'Hostelería', entity_type: 'ordinaria', employees: 40, manager: 'Carmen D.', status: 'propuesta', status_note: '', prospector_id: 2, prospector_name: 'Lucía Fernández', job: { position: 'Ayudante de cocina', physical: '2-4', pace: 'alta', interaction: 'media' }, tasks: { central: [{ time: '08:00', task: 'Recepción de mercancía', support: 'Pictogramas' }] }, env: { noise: '3', light: '1' }, contacts: [{ id: 1, contact_date: day(-5), kind: 'visita', summary: 'Presentación de la agencia a la jefa de cocina.', agreements: 'Enviar dossier.', follow_up_date: day(-1), author_id: 2, author_name: 'Lucía Fernández', created_at: stamp(7000) }], contacts_count: 1, last_contact: day(-5), follow_up_date: day(-1) },
+  { id: 2, trade_name: 'Carpintería Atlántico', legal_name: '', cif: '', address: '', postal_code: '35009', phone: '', email: '', web: '', sector: 'Madera', entity_type: 'cee', employees: 12, manager: '', status: 'colabora', status_note: 'Prácticas FEOE', prospector_id: 3, prospector_name: 'Marta Ruiz', job: {}, tasks: {}, env: {}, contacts: [], contacts_count: 0, last_contact: null, follow_up_date: null },
+];
+const supportUser = { id: 20, role: 'support', name: 'Pepe Almacén', position: 'Docente de taller', employee_code: '', color: '#A16207', workshop: 'almacen' };
+const personUser = { id: 21, role: 'user', name: 'Álex R.', position: 'Persona usuaria', employee_code: '', color: '#0B7A6E', client_id: 1 };
+const whoAmI = (role) => ({ admin, worker: me, support: supportUser, user: personUser }[role] || null);
+
+Object.assign(routes, {
+  'auth.me': (role) => ({ user: whoAmI(role), csrf: 'x'.repeat(40), gate: false, server_ts: 0 }),
+  'auth.roster': () => ({
+    admins: [{ id: admin.id, name: admin.name, color: admin.color }],
+    groups: teams.map((t) => ({ id: t.id, name: t.name, color: t.color, members: t.members })),
+    workers: workers.map((w) => ({ id: w.id, name: w.name, color: w.color, position: 'Preparador/a laboral' })),
+    supports: [{ id: supportUser.id, name: supportUser.name, color: supportUser.color, workshop: 'almacen' }],
+    persons: [{ id: personUser.id, name: personUser.name, color: personUser.color }],
+  }),
+  'clients.list': (role) => clients.filter((c) => role === 'admin' || c.id === 1).map((c) => ({ id: c.id, code: c.code, name: c.name, birth_date: c.birth_date, group_name: c.group_name, program: c.program, workshop: c.workshop, active: true, has_allergies: !!c.allergies, has_medication: !!c.medication, support_summary: c.support_needs, ipi_status: ipis[c.id]?.status || null, phases_done: ipis[c.id]?.phases_done || 0, interview_status: interviews[c.id]?.status || null, teams: teams.filter((t) => t.client_id === c.id) })),
+  'clients.get': (_, q) => { const c = clients.find((x) => x.id === Number(q.id)) || clients[0]; return { ...c, profile: c.profile || {}, ipi_status: ipis[c.id]?.status || null, interview_status: interviews[c.id]?.status || null, teams: teams.filter((t) => t.client_id === c.id), objectives: objectives.filter((o) => o.client_id === c.id), recent: interventions.filter((i) => i.client_id === c.id).map((i) => ({ ...i, excerpt: i.description })) }; },
+  'interviews.get': (_, q) => ({ client_id: Number(q.client_id), status: null, data: {}, ...(interviews[q.client_id] || {}) }),
+  'interviews.save': (_, q, b) => { interviews[b.client_id] = { status: b.status, data: b.data, updated_at: stamp(0), updated_by_name: me.name }; return { client_id: b.client_id, ...interviews[b.client_id] }; },
+  'ipi.get': (_, q) => ipis[q.client_id] || { client_id: Number(q.client_id), exists: false, status: 'borrador', pact: {}, phases: [], signature_user: '', signature_prep: '', preparers: ['Lucía Fernández'] },
+  'ipi.save': (_, q, b) => { const prev = ipis[b.client_id] || { preparers: ['Lucía Fernández'] }; ipis[b.client_id] = { ...prev, exists: true, status: prev.status === 'devuelto' ? 'borrador' : (prev.status || 'borrador'), pact: b.pact, phases: b.phases, signature_user: b.signature_user, signature_prep: b.signature_prep, signed_at: b.signature_user && b.signature_prep ? stamp(0) : null, phases_done: b.phases.filter((p) => p.status === 'conseguido').length }; return ipis[b.client_id]; },
+  'ipi.submit': (_, q, b) => Object.assign(ipis[b.client_id], { status: 'enviado', submitted_at: stamp(0) }),
+  'ipi.review': (_, q, b) => Object.assign(ipis[b.client_id], { status: b.decision === 'validar' ? 'validado' : 'devuelto', review_note: b.note, validated_at: stamp(0), validated_by_name: admin.name }),
+  'referrals.list': () => referrals,
+  'referrals.save': (_, q, b) => { if (b.id) referrals = referrals.map((r) => (r.id === b.id ? { ...r, ...b } : r)); else referrals = [{ ...b, id: Date.now(), author_name: me.name, created_at: stamp(0) }, ...referrals]; return referrals; },
+  'referrals.delete': (_, q, b) => { referrals = referrals.filter((r) => r.id !== b.id); return referrals; },
+  'feedback.list': () => [{ id: 1, intervention_id: 7, body: 'Muy bien con los EPIs; reforzar el orden del puesto.', author_name: 'Pepe Almacén', author_workshop: 'almacen', created_at: stamp(30) }, { id: 2, intervention_id: null, body: 'Se integra bien con el equipo del almacén.', author_name: 'Pepe Almacén', author_workshop: 'almacen', created_at: stamp(3000) }],
+  'feedback.add': () => routes['feedback.list'](),
+  'companies.list': () => companies,
+  'companies.get': (_, q) => companies.find((c) => c.id === Number(q.id)) || companies[0],
+  'companies.save': (_, q, b) => { const c = companies.find((x) => x.id === b.id); if (c) { Object.assign(c, b); return c; } const n = { ...b, id: companies.length + 1, contacts: [], job: {}, tasks: {}, env: {} }; companies.push(n); return n; },
+  'companies.contact': (_, q, b) => { const c = companies.find((x) => x.id === b.company_id); c.contacts.unshift({ ...b, id: Date.now(), author_id: me.id, author_name: me.name }); return c; },
+  'admin.agency': () => ({
+    kpis: { clients: 3, ipi_validated: 1, ipi_pct: 33, ipi_pending: 1, companies: 2, companies_contacted: 2, companies_collab: 1 },
+    clients: clients.map((c) => ({ id: c.id, name: c.name, code: c.code, program: c.program, workshop: c.workshop, ipi_status: ipis[c.id]?.status || null, phases_done: ipis[c.id]?.phases_done || 0 })),
+    alerts: [
+      { kind: 'company', level: 'red', text: 'Seguimiento pendiente con Hotel Puerto Isleta', href: '#/empresas/1' },
+      { kind: 'referral', level: 'red', text: 'Revisar la derivación de Álex R. a Servicio Canario de Empleo', href: '#/usuarios/1?tab=derivaciones' },
+      { kind: 'ipi', level: 'amber', text: 'Plan de acción de Álex R. pendiente de validar', href: '#/usuarios/1?tab=ipi' },
+      { kind: 'interview', level: 'gray', text: 'Falta completar la entrevista diagnóstica de Nerea C.', href: '#/usuarios/2?tab=entrevista' },
+    ],
+  }),
+  'support.clients': () => [{ ...clients[0], job_impact: clients[0].profile.health.job_impact, technical_aids: '', saac: clients[0].profile.health.saac, preparers: ['Lucía Fernández', 'Marta Ruiz'], last_autonomy: 3 }],
+  'support.client': () => ({ ...clients[0], job_impact: clients[0].profile.health.job_impact, technical_aids: '', saac: clients[0].profile.health.saac, preparers: ['Lucía Fernández', 'Marta Ruiz'], last_autonomy: 3, entries: interventions.filter((i) => i.client_id === 1).map((i) => ({ ...i, evaluation: null })) }),
+  'me.summary': () => ({
+    linked: true, name: 'Álex R.', program: 'IFC+21', workshop: 'almacen', hobbies: 'Fútbol',
+    preparers: [{ id: 2, name: 'Lucía Fernández', color: '#0E9384' }, { id: 3, name: 'Marta Ruiz', color: '#7C3AED' }],
+    next_appointment: day(3), plan_status: 'enviado',
+    objectives: [{ n: 1, objective: 'Conocer a mi preparadora y firmar mi plan.', status: 'conseguido' }, { n: 2, objective: 'Saber qué se me da bien en el taller.', status: 'conseguido' }, { n: 3, objective: 'Hacer mi currículum.', status: 'en_curso' }, { n: 4, objective: 'Visitar una empresa.', status: 'pendiente' }],
+    sessions: [{ date: day(0), workshop: 'almacen', autonomy: 3 }, { date: day(-7), workshop: 'almacen', autonomy: 2 }],
+  }),
+});
+routes['users.list'] = () => [{ ...admin, active: true, teams: [], last_seen_at: stamp(0) }, ...workers.map((w, i) => ({ ...w, role: 'worker', position: 'Preparador/a laboral', employee_code: `IS-00${i + 1}`, active: true, last_seen_at: i === 5 ? null : stamp(i * 50), teams: teams.filter((t) => t.members.some((m) => m.id === w.id)) })), { ...supportUser, active: true, teams: [] }, { ...personUser, client_name: 'Álex R.', active: true, teams: [] }];
+
 http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   const cookieRole = /mockrole=(\w+)/.exec(req.headers.cookie || '')?.[1] || 'worker';
@@ -168,4 +252,4 @@ http.createServer(async (req, res) => {
     res.writeHead(404);
     res.end('Not found');
   }
-}).listen(PORT, () => console.log(`Mock en http://localhost:${PORT}/?as=worker (o ?as=admin, ?as=guest)`));
+}).listen(PORT, () => console.log(`Mock en http://localhost:${PORT}/?as=worker (o ?as=admin, ?as=support, ?as=user, ?as=guest)`));

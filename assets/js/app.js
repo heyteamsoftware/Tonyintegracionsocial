@@ -1,10 +1,13 @@
 // Arranque, sesión, estructura (barra lateral / pestañas) y enrutado por hash.
-import { get, post, session, onUnauthorized } from './api.js?v=2';
-import { $, $$, esc, icon, avatar, avatarStack, toast, modal, busy, LOGO, skeleton, emptyState } from './ui.js?v=2';
-import { renderLogin } from './views/login.js?v=2';
-import { workerRoutes, workerNav } from './views/worker.js?v=2';
-import { adminRoutes, adminNav } from './views/admin.js?v=2';
-import { openSessionSwitcher, openGlobalSearch } from './views/shared.js?v=2';
+import { get, post, session, onUnauthorized } from './api.js?v=3';
+import { $, $$, esc, icon, avatar, avatarStack, toast, modal, busy, LOGO, skeleton, emptyState, ROLE_LABELS } from './ui.js?v=3';
+import { renderLogin } from './views/login.js?v=3';
+import { workerRoutes, workerNav } from './views/worker.js?v=3';
+import { adminRoutes, adminNav } from './views/admin.js?v=3';
+import { companyRoutes } from './views/companies.js?v=3';
+import { supportRoutes, supportNav } from './views/support.js?v=3';
+import { personRoutes, personNav } from './views/person.js?v=3';
+import { openSessionSwitcher, openGlobalSearch } from './views/shared.js?v=3';
 
 const root = document.getElementById('app');
 let routes = [];
@@ -60,7 +63,7 @@ function stopView() {
 function showLogin() {
   stopView();
   viewToken++;
-  document.title = 'Acceso · Integración Social';
+  document.title = 'Acceso · ALMA-Talent';
   renderLogin(root, {
     onLogin(data) {
       session.user = data.user;
@@ -80,12 +83,20 @@ function tabLink(item) {
   return `<a href="#${item.path}" data-nav="${item.path}">${icon(item.icon)}<span>${esc(item.label)}</span>${badge}</a>`;
 }
 
+const ROLE_SETUP = {
+  admin: () => [[...adminRoutes, ...companyRoutes], adminNav],
+  worker: () => [[...workerRoutes, ...companyRoutes], workerNav],
+  support: () => [supportRoutes, supportNav],
+  user: () => [personRoutes, personNav],
+};
+
 function shellHTML(u, nav) {
-  const roleLabel = u.role === 'admin' ? 'Dirección / RRHH' : (u.position || 'Trabajadora');
+  const roleLabel = u.position || ROLE_LABELS[u.role] || '';
+  const staff = u.role === 'admin' || u.role === 'worker';
   return `
-  <div class="shell">
+  <div class="shell role-${esc(u.role)}">
     <aside class="sidebar" aria-label="Navegación principal">
-      <div class="sidebar-brand">${LOGO}<div><strong>Integración Social</strong><span>Aplicación de trabajo</span></div></div>
+      <div class="sidebar-brand">${LOGO}<div><strong>ALMA-Talent</strong><span>Agencia Simulada · CIFP Tony Gallardo</span></div></div>
       <nav class="sidebar-nav">
         ${nav.sidebar.map((g) => `<p class="nav-group">${esc(g.group)}</p>${g.items.map(navLink).join('')}`).join('')}
       </nav>
@@ -101,11 +112,11 @@ function shellHTML(u, nav) {
       <header class="topbar">
         <button class="btn-icon" type="button" data-action="back" aria-label="Volver" hidden>${icon('left')}</button>
         <span class="topbar-brand-mobile" data-brand>${LOGO}</span>
-        <div class="topbar-title"><h1 id="view-title">Integración Social</h1><p id="view-subtitle" hidden></p></div>
+        <div class="topbar-title"><h1 id="view-title">ALMA-Talent</h1><p id="view-subtitle" hidden></p></div>
         <div class="topbar-actions">
           ${u.role === 'admin' ? `<span class="visit-counter" title="Personas distintas que han abierto la aplicación" aria-label="Personas distintas que han abierto la aplicación">${icon('user')}<b data-visit-count>${visitCount ?? '—'}</b></span>` : ''}
-          <button type="button" class="btn-icon" data-action="search" aria-label="Buscar" title="Buscar (Ctrl/Cmd+K)">${icon('search')}</button>
-          <a class="btn-icon" href="#/avisos" aria-label="Tablón de comunicados" title="Tablón de comunicados">${icon('bell')}<span class="dot-badge" data-badge="unread" hidden></span></a>
+          ${staff ? `<button type="button" class="btn-icon" data-action="search" aria-label="Buscar" title="Buscar (Ctrl/Cmd+K)">${icon('search')}</button>
+          <a class="btn-icon" href="#/avisos" aria-label="Tablón de comunicados" title="Tablón de comunicados">${icon('bell')}<span class="dot-badge" data-badge="unread" hidden></span></a>` : ''}
           <a class="topbar-avatar" href="#/mas" aria-label="Mi cuenta" data-account>
             ${u.session_mates?.length ? avatarStack([{ name: u.name, color: u.color }, ...u.session_mates], 3) : avatar(u.name, u.color)}
           </a>
@@ -120,13 +131,13 @@ function shellHTML(u, nav) {
 
 function startApp(fresh) {
   const u = session.user;
-  const isAdmin = u.role === 'admin';
-  routes = compile(isAdmin ? adminRoutes : workerRoutes);
-  root.innerHTML = shellHTML(u, isAdmin ? adminNav : workerNav);
+  const [roleRoutes, nav] = (ROLE_SETUP[u.role] || ROLE_SETUP.worker)();
+  routes = compile(roleRoutes);
+  root.innerHTML = shellHTML(u, nav);
 
   root.querySelector('[data-action="logout"]').addEventListener('click', logout);
   root.querySelector('[data-action="back"]').addEventListener('click', goBack);
-  root.querySelector('[data-action="search"]').addEventListener('click', openSearch);
+  root.querySelector('[data-action="search"]')?.addEventListener('click', openSearch);
   root.querySelectorAll('[data-account]').forEach((el) => el.addEventListener('click', (e) => {
     e.preventDefault();
     if (!session.user.session_mates?.length) { navigate('/mas'); return; }
@@ -158,13 +169,15 @@ function startApp(fresh) {
 // Al publicar una actualización: cambia `id` (fecha nueva) y reescribe `items`.
 // Cada persona ve el aviso una vez por versión, en este mismo dispositivo.
 const RELEASE = {
-  id: '2026-10-12',
+  id: '2026-11-30',
   items: [
-    { icon: 'search', title: 'Buscador rápido', text: 'Pulsa la lupa o Ctrl/Cmd+K para encontrar a una persona IFC+21, una trabajadora o una cuadrilla.' },
-    { icon: 'moon', title: 'Modo oscuro', text: 'Actívalo en Más, dentro de Cuenta.' },
-    { icon: 'chart', title: 'Tendencia de 14 días', text: 'El panel de supervisión muestra las horas trabajadas y los registros del diario de cada día.', roles: ['admin'] },
-    { icon: 'download', title: 'Copia de seguridad', text: 'Descarga en Informes un ZIP con el diario, los fichajes, las incidencias y los objetivos.', roles: ['admin'] },
-    { icon: 'history', title: 'Cierre de curso', text: 'Archiva el curso desde Plantilla. El historial sigue disponible en Informes filtrando por curso.', roles: ['admin'] },
+    { icon: 'sparkles', title: 'Ahora somos la Agencia ALMA-Talent', text: 'La app sigue la especificación de la agencia: binomios, personas usuarias y cuaderno de campo.', roles: ['admin', 'worker'] },
+    { icon: 'idcard', title: 'Expediente completo', text: 'Cada persona usuaria tiene ficha ampliada, entrevista diagnóstica, plan de acción (IPI) con firma, derivaciones y cuaderno.', roles: ['admin', 'worker'] },
+    { icon: 'building', title: 'Prospección de empresas', text: 'Nuevo directorio de empresas con análisis del puesto, tareas, ambiente y bitácora de contactos.', roles: ['admin', 'worker'] },
+    { icon: 'wrench', title: 'Cuaderno de campo', text: 'Cada sesión de taller recoge indicadores, nivel de autonomía (1-4) y apoyos SAAC.', roles: ['admin', 'worker'] },
+    { icon: 'chart', title: 'Cuadro de mando', text: 'El panel muestra los IPIs completados, las empresas contactadas y las alertas de seguimiento.', roles: ['admin'] },
+    { icon: 'download', title: 'PDF en un clic', text: 'Descarga en PDF el IPI, la ficha de empresa y el resumen del cuaderno.', roles: ['admin', 'worker'] },
+    { icon: 'contrast', title: 'Alto contraste', text: 'Actívalo en Más / Ajustes para leer mejor la pantalla.' },
   ],
 };
 
@@ -189,7 +202,7 @@ function releaseNotice(user) {
 }
 
 function openSearch() {
-  if (!session.user) return;
+  if (!session.user || !['admin', 'worker'].includes(session.user.role)) return;
   openGlobalSearch({ user: session.user, navigate });
 }
 
@@ -217,7 +230,7 @@ function setTitle(title, subtitle = '') {
   h.textContent = title;
   s.textContent = subtitle;
   s.hidden = !subtitle;
-  document.title = `${title} · Integración Social`;
+  document.title = `${title} · ALMA-Talent`;
 }
 
 function setBadge(key, n) {

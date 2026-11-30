@@ -1,37 +1,40 @@
-// Vistas de Dirección / RRHH (profesorado).
-import { get, post, apiUrl, session } from '../api.js?v=2';
+// Vistas de la docente / administración (profesorado IBR).
+import { get, post, apiUrl, session } from '../api.js?v=3';
 import {
   esc, icon, badge, avatar, progressBar, statusPill, emptyState, skeleton, excerpt, options, modal, toast,
   confirmDialog, busy, formValues, showFormError, fmt, isoDate, addDays, weekStart, parseDate, localDateTimeValue,
   poll, downloadUrl, debounce, LOGO,
   TYPES, ACHIEVEMENT, AREAS, OBJ_STATUS, ANN_CATEGORIES, INC_STATUS, INC_SEVERITY, INC_CATEGORY,
-} from '../ui.js?v=2';
+  WORKSHOPS, ROLE_LABELS, IPI_STATUS,
+} from '../ui.js?v=3';
 import {
-  interventionCard, bindEntryClicks, openInterventionDetail, openRubric, clientProfileHTML, bindClientProfile, openSOS,
+  interventionCard, bindEntryClicks, openInterventionDetail, openRubric, openSOS,
   incidentCard, announcementCard, objectiveCard, openObjectiveProgress, openObjectiveLogs, weekNavHTML,
-  canOfferInstall, installApp, themeToggleItem, bindThemeToggle,
-} from './shared.js?v=2';
+  canOfferInstall, installApp, themeToggleItem, contrastToggleItem, bindThemeToggle, printDocument,
+} from './shared.js?v=3';
+import { openClientForm, renderClientFile } from './agency.js?v=3';
 
 export const adminNav = {
   tabs: [
     { path: '/panel', label: 'Panel', icon: 'grid' },
+    { path: '/usuarios', label: 'Personas', icon: 'idcard' },
     { path: '/evaluar', label: 'Evaluar', icon: 'clipboard', badge: 'pending' },
-    { path: '/fichajes', label: 'Fichajes', icon: 'clock' },
-    { path: '/avisos', label: 'Avisos', icon: 'megaphone' },
+    { path: '/empresas', label: 'Empresas', icon: 'building' },
     { path: '/mas', label: 'Más', icon: 'menu' },
   ],
   sidebar: [
     { group: 'Supervisión', items: [
-      { path: '/panel', label: 'Panel en directo', icon: 'grid' },
-      { path: '/evaluar', label: 'Evaluación', icon: 'clipboard', badge: 'pending' },
-      { path: '/diario', label: 'Diario de intervenciones', icon: 'book' },
+      { path: '/panel', label: 'Cuadro de mando', icon: 'grid' },
+      { path: '/evaluar', label: 'Evaluación del cuaderno', icon: 'clipboard', badge: 'pending' },
+      { path: '/diario', label: 'Cuaderno de campo', icon: 'book' },
       { path: '/fichajes', label: 'Control de presencia', icon: 'clock' },
       { path: '/incidencias', label: 'Incidencias', icon: 'alert', badge: 'incidents', badgeClass: 'red' },
     ] },
-    { group: 'Gestión', items: [
-      { path: '/plantilla', label: 'Plantilla', icon: 'briefcase' },
-      { path: '/cuadrillas', label: 'Cuadrillas', icon: 'layers' },
-      { path: '/usuarios', label: 'Usuarios IFC+21', icon: 'idcard' },
+    { group: 'Agencia', items: [
+      { path: '/usuarios', label: 'Personas usuarias', icon: 'idcard' },
+      { path: '/empresas', label: 'Prospección de empresas', icon: 'building' },
+      { path: '/cuadrillas', label: 'Binomios', icon: 'layers' },
+      { path: '/plantilla', label: 'Cuentas y roles', icon: 'briefcase' },
       { path: '/objetivos', label: 'Objetivos semanales', icon: 'target' },
       { path: '/avisos', label: 'Comunicados', icon: 'megaphone' },
     ] },
@@ -85,7 +88,45 @@ function trendChartSVG(points) {
       labels += `<text x="${(x + barW / 2).toFixed(1)}" y="${h - 5}" text-anchor="middle" style="font-size:9px;fill:var(--muted)">${esc(fmt.dateShort(p.date))}</text>`;
     }
   });
-  return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:150px;display:block" role="img" aria-label="Horas trabajadas y registros del diario en los últimos días">${bars}${labels}</svg>`;
+  return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:150px;display:block" role="img" aria-label="Horas trabajadas y registros del cuaderno en los últimos días">${bars}${labels}</svg>`;
+}
+
+const ALERT_ICONS = { ipi: 'map', interview: 'message', appointment: 'calendar', referral: 'share', company: 'building' };
+
+/** Cuadro de mando de la Agencia: IPIs, empresas y alertas de seguimiento. */
+function agencyHTML(a) {
+  const k = a.kpis;
+  return `
+    <div class="kpis">
+      ${kpi({ label: 'IPIs validados', icon: 'map', cls: 'k-green', value: `${k.ipi_pct}<small>%</small>`, sub: `${k.ipi_validated} de ${k.clients} personas usuarias`, href: '#/usuarios' })}
+      ${kpi({ label: 'IPIs por validar', icon: 'clipboard', cls: `k-amber ${k.ipi_pending ? 'hot' : ''}`, value: k.ipi_pending, sub: 'Enviados por los binomios', href: '#/usuarios' })}
+      ${kpi({ label: 'Empresas contactadas', icon: 'building', cls: 'k-blue', value: `${k.companies_contacted}<small> / ${k.companies}</small>`, sub: 'En el directorio de prospección', href: '#/empresas' })}
+      ${kpi({ label: 'Empresas que colaboran', icon: 'handshake', cls: 'k-green', value: k.companies_collab, sub: 'Prácticas FEOE / FP Dual', href: '#/empresas?estado=colabora' })}
+      ${kpi({ label: 'Alertas de seguimiento', icon: 'bell', cls: `k-red ${a.alerts.some((x) => x.level === 'red') ? 'hot' : ''}`, value: a.alerts.length, sub: 'Pendientes de atender' })}
+    </div>
+    <div class="panel-grid">
+      <section class="card">
+        <header class="card-head"><h3>${icon('bell')} Alertas de seguimiento</h3></header>
+        ${a.alerts.length ? `<ul class="list">${a.alerts.map((x) => `
+          <li><a class="list-item alert-row alert-${x.level}" href="${esc(x.href)}">
+            <span class="alert-icon">${icon(ALERT_ICONS[x.kind] || 'info')}</span>
+            <div class="list-item-body"><div class="list-item-title">${esc(x.text)}</div></div>${icon('right')}
+          </a></li>`).join('')}</ul>`
+        : emptyState({ icon: 'check', title: 'Todo al día', text: 'No hay IPIs pendientes, seguimientos vencidos ni derivaciones por revisar.' })}
+      </section>
+      <section class="card">
+        <header class="card-head"><h3>${icon('map')} Progreso de los IPIs</h3><a class="link" href="#/usuarios">Ver personas</a></header>
+        ${a.clients.length ? a.clients.map((c) => `
+          <a class="team-progress" href="#/usuarios/${c.id}?tab=ipi" style="display:block;color:inherit">
+            <div class="team-progress-head">
+              <strong>${esc(c.name)}</strong><span>${esc([c.program, WORKSHOPS[c.workshop]].filter(Boolean).join(' · '))}</span>
+              <em>${badge(IPI_STATUS[c.ipi_status]?.label || 'Sin plan', IPI_STATUS[c.ipi_status]?.variant || 'gray')}</em>
+            </div>
+            ${progressBar(c.phases_done * 20)}
+          </a>`).join('')
+        : emptyState({ icon: 'idcard', title: 'Aún no hay personas usuarias', text: 'Da de alta al alumnado IFC+21 / CFGB para empezar.', action: '<a class="btn btn-primary" href="#/usuarios">Ir a personas usuarias</a>' })}
+      </section>
+    </div>`;
 }
 
 async function panel(ctx) {
@@ -97,6 +138,8 @@ async function panel(ctx) {
   const seen = new Set(data.feed.map((f) => f.id));
 
   ctx.el.innerHTML = `
+    <div data-agency>${skeleton([100, 160])}</div>
+    <h2 class="section-title" style="margin-top:22px">${icon('activity')} Actividad del equipo en directo</h2>
     <div class="live-bar" data-live>
       <span class="live-dot"></span><strong>En directo</strong><span class="muted" data-updated></span>
       <span class="spacer"></span>
@@ -117,7 +160,7 @@ async function panel(ctx) {
         <div class="staff-list" data-staff></div>
       </section>
       <section class="card">
-        <header class="card-head"><h3>${icon('activity')} Diarios recientes</h3><a class="link" href="#/diario">Ver todo</a></header>
+        <header class="card-head"><h3>${icon('activity')} Cuaderno: registros recientes</h3><a class="link" href="#/diario">Ver todo</a></header>
         <div class="feed" data-feed></div>
       </section>
       <section class="card">
@@ -145,7 +188,7 @@ async function panel(ctx) {
     $('[data-kpis]').innerHTML = [
       kpi({ label: 'Trabajando ahora', icon: 'activity', cls: 'k-green', value: `${k.working}<small> / ${k.workers_total}</small>`, sub: `${k.paused} en pausa · ${k.online} conectadas` }),
       kpi({ label: 'Horas efectivas hoy', icon: 'clock', cls: 'k-blue', value: '—', valueAttr: 'data-hours', sub: 'Suma de toda la plantilla' }),
-      kpi({ label: 'Registros hoy', icon: 'book', cls: 'k-blue', value: k.interventions_today, sub: 'Diarios enviados hoy', href: '#/diario' }),
+      kpi({ label: 'Registros hoy', icon: 'book', cls: 'k-blue', value: k.interventions_today, sub: 'Registros del cuaderno hoy', href: '#/diario' }),
       kpi({ label: 'Pendientes de evaluar', icon: 'clipboard', cls: `k-amber ${k.pending_evaluation ? 'hot' : ''}`, value: k.pending_evaluation, sub: 'Ir a la evaluación', href: '#/evaluar' }),
       kpi({ label: 'Incidencias abiertas', icon: 'alert', cls: `k-red ${k.open_incidents ? 'hot' : ''}`, value: k.open_incidents, sub: 'Requieren seguimiento', href: '#/incidencias' }),
       kpi({ label: 'Destacadas · 7 días', icon: 'flag', cls: 'k-red', value: k.highlighted_week, sub: 'Registros marcados', href: '#/diario?destacadas=1' }),
@@ -162,13 +205,13 @@ async function panel(ctx) {
             ${avatar(s.name, s.color, '', `<span class="presence ${s.online ? 'on' : ''}"></span>`)}
             <div class="staff-body">
               <strong>${esc(s.name)}</strong>
-              <span>${esc(s.teams.join(' · ') || 'Sin cuadrilla')} · ${s.online ? 'conectada' : 'desconectada'}</span>
+              <span>${esc(s.teams.join(' · ') || 'Sin binomio')} · ${s.online ? 'conectada' : 'desconectada'}</span>
             </div>
             <div class="staff-right">${statusPill(s.status)}<span class="staff-time" data-staff-time="${s.id}"></span></div>
           </div>`).join('')
       : emptyState({
         icon: 'users',
-        title: data.staff.length ? (filter === 'on' ? 'Nadie en turno ahora mismo' : 'Toda la plantilla está en turno') : 'Aún no hay trabajadoras',
+        title: data.staff.length ? (filter === 'on' ? 'Nadie en turno ahora mismo' : 'Toda la plantilla está en turno') : 'Aún no hay preparadores/as',
         text: data.staff.length ? '' : 'Da de alta a la plantilla desde la sección Plantilla.',
         action: data.staff.length ? '' : '<a class="btn btn-primary" href="#/plantilla">Ir a Plantilla</a>',
       });
@@ -182,7 +225,7 @@ async function panel(ctx) {
         showEval: !!it.evaluation,
         extra: it.evaluation ? '' : `<button type="button" class="btn btn-primary btn-sm" data-eval="${it.id}">${icon('clipboard')} Evaluar</button>`,
       })).join('')
-      : emptyState({ icon: 'book', title: 'Todavía no hay registros', text: 'Los diarios de intervención aparecerán aquí en cuanto la plantilla los envíe.' });
+      : emptyState({ icon: 'book', title: 'Todavía no hay registros', text: 'Los registros del cuaderno de campo aparecerán aquí en cuanto los binomios los envíen.' });
     newIds.forEach((id) => feed.querySelector(`[data-entry="${id}"]`)?.classList.add('is-new'));
   };
 
@@ -209,7 +252,7 @@ async function panel(ctx) {
             </div>
             ${t.objectives ? progressBar(t.avg_progress) : '<p class="small muted">Sin objetivos esta semana</p>'}
           </div>`).join('')
-      : emptyState({ icon: 'layers', title: 'No hay cuadrillas', text: 'Crea cuadrillas para asignar usuarios y objetivos.', action: '<a class="btn btn-primary" href="#/cuadrillas">Crear cuadrillas</a>' });
+      : emptyState({ icon: 'layers', title: 'No hay binomios', text: 'Crea binomios para asignar personas usuarias y objetivos.', action: '<a class="btn btn-primary" href="#/cuadrillas">Crear binomios</a>' });
 
     $('[data-activity]').innerHTML = data.activity.length
       ? `<ul class="list">${data.activity.map((l) => `
@@ -220,7 +263,7 @@ async function panel(ctx) {
               <div class="list-item-sub">${esc(l.team_name)} · ${l.progress}% · ${esc(OBJ_STATUS[l.status]?.label || '')} · ${fmt.relative(l.created_at)}${l.note ? ` · «${esc(excerpt(l.note, 90))}»` : ''}</div>
             </div>
           </li>`).join('')}</ul>`
-      : emptyState({ icon: 'history', title: 'Sin actualizaciones', text: 'Cuando las cuadrillas registren avances en sus objetivos aparecerán aquí.' });
+      : emptyState({ icon: 'history', title: 'Sin actualizaciones', text: 'Cuando los binomios registren avances en sus objetivos aparecerán aquí.' });
   };
 
   const tick = () => {
@@ -254,9 +297,18 @@ async function panel(ctx) {
     lastOk = Date.now();
     renderAll(fresh.map((f) => f.id));
     const flagged = fresh.filter((f) => f.highlighted);
-    if (flagged.length) toast(`Incidencia destacada en el diario de ${flagged[0].user_name}`, 'warning', { ms: 7000 });
-    else if (fresh.length) toast(fresh.length === 1 ? `Nuevo registro de ${fresh[0].user_name}` : `${fresh.length} registros nuevos en el diario`, 'info');
+    if (flagged.length) toast(`Incidencia destacada en el cuaderno de ${flagged[0].user_name}`, 'warning', { ms: 7000 });
+    else if (fresh.length) toast(fresh.length === 1 ? `Nuevo registro de ${fresh[0].user_name}` : `${fresh.length} registros nuevos en el cuaderno`, 'info');
   };
+
+  const loadAgency = () => get('admin.agency').then((a) => {
+    if (!ctx.isActive()) return;
+    $('[data-agency]').innerHTML = agencyHTML(a);
+  }).catch((e) => {
+    const el = $('[data-agency]');
+    if (el) el.innerHTML = `<div class="card">${emptyState({ icon: 'alert', title: 'No se ha podido cargar el cuadro de mando', text: e.message })}</div>`;
+  });
+  loadAgency();
 
   get('admin.trend', { days: 14 }).then((t) => {
     if (!ctx.isActive()) return;
@@ -309,7 +361,7 @@ async function evaluate(ctx) {
         <button type="button" data-tab="done" class="${tab === 'done' ? 'active' : ''}">Evaluadas</button>
       </div>
       <span class="spacer"></span>
-      <select class="select" style="max-width:260px" data-user aria-label="Filtrar por trabajadora">${options(workers.map((w) => [w.id, w.name]), userId, { empty: 'Todas las trabajadoras' })}</select>
+      <select class="select" style="max-width:260px" data-user aria-label="Filtrar por preparador/a">${options(workers.map((w) => [w.id, w.name]), userId, { empty: 'Todo el equipo' })}</select>
     </div>
     ${tab === 'pending' ? `<div class="notice notice-info" style="margin-bottom:14px">${icon('info')}<span>Se muestran del más antiguo al más reciente. Usa «Guardar y siguiente» para evaluar en cadena.</span></div>` : ''}
     <div class="entries" data-list>${skeleton([110, 110])}</div>
@@ -368,7 +420,7 @@ async function evaluate(ctx) {
 }
 
 // ---------------------------------------------------------------------------
-// Diario completo
+// Cuaderno de campo completo
 // ---------------------------------------------------------------------------
 
 async function diaryAdmin(ctx) {
@@ -379,8 +431,8 @@ async function diaryAdmin(ctx) {
 
   ctx.el.innerHTML = `
     <form class="card toolbar" data-filters style="padding:14px">
-      <div class="field"><label for="df-user">Trabajadora</label><select id="df-user" name="user_id">${options(workersOf(users).map((w) => [w.id, w.name]), ctx.query.trabajadora || '', { empty: 'Todas' })}</select></div>
-      <div class="field"><label for="df-client">Usuario IFC+21</label><select id="df-client" name="client_id">${options(clients.map((c) => [c.id, c.name]), ctx.query.usuario || '', { empty: 'Todos' })}</select></div>
+      <div class="field"><label for="df-user">Preparador/a</label><select id="df-user" name="user_id">${options(workersOf(users).map((w) => [w.id, w.name]), ctx.query.trabajadora || '', { empty: 'Todas' })}</select></div>
+      <div class="field"><label for="df-client">Persona usuaria</label><select id="df-client" name="client_id">${options(clients.map((c) => [c.id, c.name]), ctx.query.usuario || '', { empty: 'Todos' })}</select></div>
       <div class="field"><label for="df-type">Tipo</label><select id="df-type" name="type">${options(TYPES, '', { empty: 'Todos' })}</select></div>
       <div class="field"><label for="df-eval">Evaluación</label><select id="df-eval" name="eval">${options([['pending', 'Pendientes'], ['done', 'Evaluadas']], '', { empty: 'Todas' })}</select></div>
       <div class="field"><label for="df-from">Desde</label><input id="df-from" type="date" name="from"></div>
@@ -433,7 +485,7 @@ async function shiftsAdmin(ctx) {
     <form class="card toolbar" style="padding:14px" data-filters>
       <div class="field"><label for="sf-from">Desde</label><input id="sf-from" type="date" name="from" value="${esc(ctx.query.desde || today)}" max="${today}"></div>
       <div class="field"><label for="sf-to">Hasta</label><input id="sf-to" type="date" name="to" value="${esc(ctx.query.hasta || today)}" max="${today}"></div>
-      <div class="field"><label for="sf-user">Trabajadora</label><select id="sf-user" name="user_id">${options(workers.map((w) => [w.id, w.name]), ctx.query.trabajadora || '', { empty: 'Toda la plantilla' })}</select></div>
+      <div class="field"><label for="sf-user">Preparador/a</label><select id="sf-user" name="user_id">${options(workers.map((w) => [w.id, w.name]), ctx.query.trabajadora || '', { empty: 'Toda la plantilla' })}</select></div>
       <div class="toolbar-actions">
         <div class="seg seg-sm">${[['hoy', 'Hoy'], ['semana', 'Semana'], ['mes', 'Mes']].map(([k, l]) => `<button type="button" data-quick="${k}">${l}</button>`).join('')}</div>
         <button type="button" class="btn btn-secondary" data-csv>${icon('download')} CSV</button>
@@ -453,10 +505,10 @@ async function shiftsAdmin(ctx) {
     const total = d.totals.reduce((s, t) => s + t.worked_seconds, 0);
     body.innerHTML = `
       <section class="card" style="margin-bottom:14px">
-        <header class="card-head"><h3>${icon('users')} Resumen por trabajadora</h3><span class="small muted">${fmt.date(d.from)} – ${fmt.date(d.to)}</span></header>
+        <header class="card-head"><h3>${icon('users')} Resumen por preparador/a</h3><span class="small muted">${fmt.date(d.from)} – ${fmt.date(d.to)}</span></header>
         ${d.totals.length ? `
           <div class="table-wrap"><table class="table">
-            <thead><tr><th>Trabajadora</th><th class="num">Días</th><th class="num">Jornadas</th><th class="num">Pausas</th><th class="num">Horas efectivas</th><th>Estado</th></tr></thead>
+            <thead><tr><th>Preparador/a</th><th class="num">Días</th><th class="num">Jornadas</th><th class="num">Pausas</th><th class="num">Horas efectivas</th><th>Estado</th></tr></thead>
             <tbody>${d.totals.map((t) => `
               <tr>
                 <td><div class="person">${avatar(t.user_name, t.user_color, 'sm')}<strong>${esc(t.user_name)}</strong></div></td>
@@ -474,7 +526,7 @@ async function shiftsAdmin(ctx) {
         <section class="card">
           <header class="card-head"><h3>${icon('clock')} Registro de jornadas</h3><span class="small muted">${d.shifts.length} jornadas</span></header>
           <div class="table-wrap"><table class="table">
-            <thead><tr><th>Fecha</th><th>Trabajadora</th><th class="num">Entrada</th><th class="num">Salida</th><th class="num">Pausas</th><th class="num">Efectivo</th><th>Estado</th><th></th></tr></thead>
+            <thead><tr><th>Fecha</th><th>Preparador/a</th><th class="num">Entrada</th><th class="num">Salida</th><th class="num">Pausas</th><th class="num">Efectivo</th><th>Estado</th><th></th></tr></thead>
             <tbody>${d.shifts.map((s) => `
               <tr>
                 <td class="nowrap">${fmt.dateWeek(s.work_date)}</td>
@@ -483,7 +535,7 @@ async function shiftsAdmin(ctx) {
                 <td class="num">${s.clock_out ? fmt.time(s.clock_out) : '—'}</td>
                 <td class="num">${s.pauses_count} · ${fmt.duration(s.paused_seconds)}</td>
                 <td class="num"><strong>${fmt.duration(s.worked_seconds)}</strong></td>
-                <td class="nowrap">${s.status === 'closed' ? (s.closed_by_admin ? badge('Cerrada por Dirección', 'violet') : badge('Cerrada', 'gray')) : statusPill(s.status)}${s.stale ? ` ${badge('Sin salida', 'red')}` : ''}</td>
+                <td class="nowrap">${s.status === 'closed' ? (s.closed_by_admin ? badge('Cerrada por la docente', 'violet') : badge('Cerrada', 'gray')) : statusPill(s.status)}${s.stale ? ` ${badge('Sin salida', 'red')}` : ''}</td>
                 <td>${s.status !== 'closed' ? `<button type="button" class="btn btn-secondary btn-sm" data-close="${s.id}">Cerrar</button>` : ''}</td>
               </tr>`).join('')}
             </tbody>
@@ -506,7 +558,7 @@ async function shiftsAdmin(ctx) {
         <form class="form-grid" novalidate>
           <p><strong>${esc(s.user_name)}</strong><br><span class="muted">Entrada: ${fmt.dateTime(s.clock_in)}</span></p>
           <div class="field"><label for="cs-out">Hora real de salida</label><input id="cs-out" type="datetime-local" name="clock_out" value="${localDateTimeValue(out)}" min="${localDateTimeValue(inDate)}" max="${localDateTimeValue()}"></div>
-          <div class="field"><label for="cs-note">Observación</label><input id="cs-note" name="note" maxlength="255" value="Cierre por Dirección: salida no fichada"></div>
+          <div class="field"><label for="cs-note">Observación</label><input id="cs-note" name="note" maxlength="255" value="Cierre por la docente: salida no fichada"></div>
           <p class="form-error" hidden></p>
         </form>`,
       actions: [
@@ -551,20 +603,29 @@ async function shiftsAdmin(ctx) {
 // Plantilla
 // ---------------------------------------------------------------------------
 
-function openUserForm(u, onSaved) {
+function openUserForm(u, onSaved, { clients = [] } = {}) {
+  const role = u?.role || 'worker';
   const body = `
     <form class="form-grid" novalidate>
       <div class="field-row">
         <div class="field"><label for="uf-name">Nombre y apellidos <span class="req">*</span></label><input id="uf-name" name="name" maxlength="120" value="${esc(u?.name || '')}"></div>
-        <div class="field"><label for="uf-role">Rol</label><select id="uf-role" name="role">${options([['worker', 'Trabajadora (alumnado)'], ['admin', 'Dirección / RRHH (profesorado)']], u?.role || 'worker')}</select></div>
+        <div class="field"><label for="uf-role">Rol</label><select id="uf-role" name="role">${options(ROLE_LABELS, role)}</select></div>
+      </div>
+      <div class="field" data-for-role="support" ${role === 'support' ? '' : 'hidden'}>
+        <label for="uf-ws">Taller <span class="req">*</span></label><select id="uf-ws" name="workshop">${options(WORKSHOPS, u?.workshop || '', { empty: '— Selecciona —' })}</select>
+        <span class="hint">Verá las necesidades de apoyo de las personas usuarias de este taller.</span>
+      </div>
+      <div class="field" data-for-role="user" ${role === 'user' ? '' : 'hidden'}>
+        <label for="uf-cl">Ficha vinculada <span class="req">*</span></label><select id="uf-cl" name="client_id">${options(clients.map((c) => [c.id, `${c.name}${c.code ? ` · ${c.code}` : ''}`]), u?.client_id || '', { empty: '— Selecciona la persona usuaria —' })}</select>
+        <span class="hint">Verá su plan, su próxima cita y sus logros en Lectura Fácil.</span>
       </div>
       <div class="field-row">
-        <div class="field"><label for="uf-pos">Puesto</label><input id="uf-pos" name="position" maxlength="120" value="${esc(u?.position || '')}" placeholder="Técnica en Integración Social"></div>
-        <div class="field"><label for="uf-code">Nº de empleada / código</label><input id="uf-code" name="employee_code" maxlength="30" value="${esc(u?.employee_code || '')}"></div>
+        <div class="field"><label for="uf-pos">Puesto</label><input id="uf-pos" name="position" maxlength="120" value="${esc(u?.position || '')}" placeholder="Se rellena según el rol"></div>
+        <div class="field"><label for="uf-code">Código</label><input id="uf-code" name="employee_code" maxlength="30" value="${esc(u?.employee_code || '')}"></div>
       </div>
       <p class="form-error" hidden></p>
     </form>`;
-  modal({
+  const m = modal({
     title: u ? 'Editar cuenta' : 'Nueva cuenta',
     backdrop: false,
     body,
@@ -589,11 +650,14 @@ function openUserForm(u, onSaved) {
       },
     ],
   });
+  m.body.querySelector('[name=role]').addEventListener('change', (e) => {
+    m.body.querySelectorAll('[data-for-role]').forEach((el) => { el.hidden = el.dataset.forRole !== e.target.value; });
+  });
 }
 
 function openBulkUsers(onSaved) {
   modal({
-    title: 'Alta múltiple de trabajadoras',
+    title: 'Alta múltiple de preparadores/as',
     size: 'lg',
     backdrop: false,
     body: `
@@ -624,8 +688,9 @@ function openBulkUsers(onSaved) {
 }
 
 async function staff(ctx) {
-  let users = await get('users.list');
+  let [users, clients] = await Promise.all([get('users.list'), get('clients.list')]);
   if (!ctx.isActive()) return;
+  const openForm = (u) => openUserForm(u, reload, { clients: clients.filter((c) => c.active) });
   let q = (ctx.query.q || '').trim().toLowerCase();
 
   ctx.el.innerHTML = `
@@ -640,13 +705,15 @@ async function staff(ctx) {
 
   const table = (list) => `
     <div class="table-wrap"><table class="table">
-      <thead><tr><th>Persona</th><th>Puesto</th><th>Curso</th><th>Cuadrillas</th><th>Última conexión</th><th>Estado</th><th></th></tr></thead>
+      <thead><tr><th>Persona</th><th>Puesto</th><th>Curso</th><th>Binomio / taller / ficha</th><th>Última conexión</th><th>Estado</th><th></th></tr></thead>
       <tbody>${list.map((u) => `
         <tr data-user="${u.id}">
           <td><div class="person">${avatar(u.name, u.color, 'sm')}<div><strong>${esc(u.name)}</strong>${u.employee_code ? `<span>Nº ${esc(u.employee_code)}</span>` : ''}</div></div></td>
           <td>${esc(u.position)}</td>
           <td class="small nowrap">${esc(u.academic_year || '—')}</td>
-          <td>${u.teams.map((t) => badge(t.name, 'gray')).join(' ') || '<span class="small muted">—</span>'}</td>
+          <td>${u.role === 'support' ? badge(WORKSHOPS[u.workshop] || 'Sin taller', 'teal', 'wrench')
+            : u.role === 'user' ? badge(u.client_name || 'Sin ficha', 'violet', 'idcard')
+              : u.teams.map((t) => badge(t.name, 'gray')).join(' ') || '<span class="small muted">—</span>'}</td>
           <td class="small nowrap">${u.last_seen_at ? fmt.relative(u.last_seen_at) : 'Nunca'}</td>
           <td>${u.active ? badge('Activa', 'green') : badge('Desactivada', 'gray')}</td>
           <td class="nowrap">
@@ -664,22 +731,24 @@ async function staff(ctx) {
         <header class="card-head"><h3>${title}</h3><span class="badge badge-gray">${list.length}</span></header>
         ${list.length ? table(list) : emptyState({ icon: 'users', title: emptyText })}
       </section>`;
-    listEl.innerHTML = section(`${icon('users')} Trabajadoras`, f.filter((u) => u.role === 'worker'), q ? 'Sin resultados' : 'Aún no hay trabajadoras dadas de alta')
-      + section(`${icon('briefcase')} Dirección / RRHH`, f.filter((u) => u.role === 'admin'), 'Sin resultados');
+    listEl.innerHTML = section(`${icon('users')} Preparadores/as laborales`, f.filter((u) => u.role === 'worker'), q ? 'Sin resultados' : 'Aún no hay preparadores/as dados de alta')
+      + section(`${icon('star')} Personas usuarias (acceso en Lectura Fácil)`, f.filter((u) => u.role === 'user'), q ? 'Sin resultados' : 'Crea una cuenta con rol «Persona usuaria» y vincúlala a su ficha')
+      + section(`${icon('wrench')} Apoyo natural / docentes de taller`, f.filter((u) => u.role === 'support'), q ? 'Sin resultados' : 'Crea una cuenta con rol «Apoyo natural» e indica su taller')
+      + section(`${icon('briefcase')} Docente / administración`, f.filter((u) => u.role === 'admin'), 'Sin resultados');
   };
 
   const reload = async () => { users = await get('users.list'); if (ctx.isActive()) render(); };
   render();
 
   ctx.el.querySelector('[data-q]').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); render(); });
-  ctx.el.querySelector('[data-new]').addEventListener('click', () => openUserForm(null, reload));
+  ctx.el.querySelector('[data-new]').addEventListener('click', () => openForm(null));
   ctx.el.querySelector('[data-bulk]').addEventListener('click', () => openBulkUsers(reload));
   ctx.el.querySelector('[data-archive-year]').addEventListener('click', async (e) => {
     const activeWorkers = users.filter((u) => u.role === 'worker' && u.active).length;
     if (!activeWorkers) { toast('No hay alumnado activo que archivar.', 'info'); return; }
     const ok = await confirmDialog({
       title: 'Archivar el curso actual',
-      message: `Se desactivarán de golpe las ${activeWorkers} cuentas de alumnado activas. Su historial (fichajes, diario, objetivos) se conserva intacto y sigue disponible en Informes filtrando por curso. Después podrás dar de alta al alumnado del nuevo curso con «Alta múltiple».`,
+      message: `Se desactivarán de golpe las ${activeWorkers} cuentas de alumnado activas. Su historial (fichajes, cuaderno de campo, objetivos) se conserva intacto y sigue disponible en Informes filtrando por curso. Después podrás dar de alta al alumnado del nuevo curso con «Alta múltiple».`,
       confirmLabel: 'Archivar curso',
       danger: true,
     });
@@ -694,7 +763,7 @@ async function staff(ctx) {
     const row = e.target.closest('[data-user]');
     if (!row) return;
     const u = users.find((x) => x.id === Number(row.dataset.user));
-    if (e.target.closest('[data-edit]')) openUserForm(u, reload);
+    if (e.target.closest('[data-edit]')) openForm(u);
     if (e.target.closest('[data-toggle]')) {
       if (u.active) {
         const ok = await confirmDialog({ title: 'Desactivar cuenta', message: `${u.name} no podrá acceder a la aplicación. Su historial se conserva.`, confirmLabel: 'Desactivar', danger: true });
@@ -710,7 +779,7 @@ async function staff(ctx) {
 }
 
 // ---------------------------------------------------------------------------
-// Cuadrillas
+// Binomios
 // ---------------------------------------------------------------------------
 
 function openTeamForm(t, { workers, clients, teamCount, onSaved }) {
@@ -719,44 +788,44 @@ function openTeamForm(t, { workers, clients, teamCount, onSaved }) {
   const body = `
     <form class="form-grid" novalidate>
       <div class="field-row">
-        <div class="field"><label for="tf-name">Nombre de la cuadrilla <span class="req">*</span></label><input id="tf-name" name="name" maxlength="80" value="${esc(t?.name || '')}" placeholder="Ej.: Cuadrilla Azul"></div>
-        <div class="field"><label for="tf-client">Usuario IFC+21 asignado</label><select id="tf-client" name="client_id">${options(clients.filter((c) => c.active || c.id === t?.client_id).map((c) => [c.id, c.name + (c.code ? ` · ${c.code}` : '')]), t?.client_id || '', { empty: '— Sin asignar —' })}</select></div>
+        <div class="field"><label for="tf-name">Nombre del binomio <span class="req">*</span></label><input id="tf-name" name="name" maxlength="80" value="${esc(t?.name || '')}" placeholder="Ej.: Binomio Azul"></div>
+        <div class="field"><label for="tf-client">Persona usuaria asignada</label><select id="tf-client" name="client_id">${options(clients.filter((c) => c.active || c.id === t?.client_id).map((c) => [c.id, c.name + (c.code ? ` · ${c.code}` : '')]), t?.client_id || '', { empty: '— Sin asignar —' })}</select></div>
       </div>
       <div class="field"><span class="field-label">Color identificativo</span>
         <div class="swatches">${TEAM_COLORS.map((c) => `<label style="--sw:${c}" title="Color ${c}"><input type="radio" name="color" value="${c}" ${c === color ? 'checked' : ''}></label>`).join('')}</div>
       </div>
       <div class="field">
         <span class="field-label">Integrantes <span class="req">*</span> <span class="muted" data-count></span></span>
-        <input class="input" type="search" placeholder="Buscar trabajadora…" data-search aria-label="Buscar trabajadora">
+        <input class="input" type="search" placeholder="Buscar preparador/a…" data-search aria-label="Buscar preparador/a">
         <div class="pick-list">
           ${workers.map((w) => `
             <label class="pick" data-name="${esc(w.name.toLowerCase())}">
               <input type="checkbox" name="member_ids[]" value="${w.id}" ${selected.has(w.id) ? 'checked' : ''}>
               ${avatar(w.name, w.color, 'sm')}
-              <span class="pick-body"><strong>${esc(w.name)}</strong><span>${esc(w.teams.filter((x) => x.id !== t?.id).map((x) => x.name).join(', ') || 'Sin otras cuadrillas')}</span></span>
-            </label>`).join('') || '<p class="small muted">No hay trabajadoras activas. Dalas de alta en Plantilla.</p>'}
+              <span class="pick-body"><strong>${esc(w.name)}</strong><span>${esc(w.teams.filter((x) => x.id !== t?.id).map((x) => x.name).join(', ') || 'Sin otros binomios')}</span></span>
+            </label>`).join('') || '<p class="small muted">No hay preparadores/as activos. Dalos de alta en «Cuentas y roles».</p>'}
         </div>
         <span class="hint" data-hint>Recomendado: pareja o trío (2–3 integrantes).</span>
       </div>
       <p class="form-error" hidden></p>
     </form>`;
   const m = modal({
-    title: t ? 'Editar cuadrilla' : 'Nueva cuadrilla',
+    title: t ? 'Editar binomio' : 'Nuevo binomio',
     size: 'lg',
     backdrop: false,
     body,
     actions: [
       { label: 'Cancelar' },
       {
-        label: 'Guardar cuadrilla', variant: 'primary', icon: 'check',
+        label: 'Guardar binomio', variant: 'primary', icon: 'check',
         onClick: async ({ close, body: b }) => {
           const form = b.querySelector('form');
           const v = formValues(form);
-          if (!v.name.trim()) return showFormError(form, 'Indica un nombre para la cuadrilla.');
+          if (!v.name.trim()) return showFormError(form, 'Indica un nombre para el binomio.');
           if (!v.member_ids.length) return showFormError(form, 'Selecciona al menos una integrante.');
           try {
             await post('teams.save', { id: t?.id, ...v });
-            toast('Cuadrilla guardada', 'success');
+            toast('Binomio guardado', 'success');
             close();
             onSaved?.();
           } catch (e) {
@@ -790,11 +859,11 @@ async function teams(ctx) {
 
   ctx.el.innerHTML = `
     <div class="page-actions">
-      <p class="muted small" style="flex:1 1 260px">Cada cuadrilla (pareja o trío) atiende a un usuario IFC+21 y comparte sus objetivos semanales.</p>
+      <p class="muted small" style="flex:1 1 260px">Cada binomio (pareja TSIS, o trío) acompaña a una persona usuaria IFC+21 / CFGB y comparte su expediente y objetivos.</p>
       <label class="check" style="align-items:center"><input type="checkbox" data-archived ${archived ? 'checked' : ''}> Ver archivadas</label>
-      <button type="button" class="btn btn-primary" data-new>${icon('plus')} Nueva cuadrilla</button>
+      <button type="button" class="btn btn-primary" data-new>${icon('plus')} Nuevo binomio</button>
     </div>
-    ${unassigned.length ? `<div class="notice notice-warning" style="margin-bottom:14px">${icon('alert')}<span><strong>Sin cuadrilla:</strong> ${unassigned.map((w) => esc(w.name)).join(', ')}</span></div>` : ''}
+    ${unassigned.length ? `<div class="notice notice-warning" style="margin-bottom:14px">${icon('alert')}<span><strong>Sin binomio:</strong> ${unassigned.map((w) => esc(w.name)).join(', ')}</span></div>` : ''}
     <div class="cards-grid">
       ${list.length ? list.map((t) => `
         <article class="card team-card" style="--team:${esc(t.color)}" data-team="${t.id}">
@@ -813,7 +882,7 @@ async function teams(ctx) {
             <button type="button" class="btn btn-ghost btn-sm" data-archive>${t.active ? 'Archivar' : 'Reactivar'}</button>
           </div>
         </article>`).join('')
-        : `<div class="card">${emptyState({ icon: 'layers', title: 'Aún no hay cuadrillas', text: 'Agrupa a las trabajadoras en parejas o tríos y asígnales un usuario IFC+21.' })}</div>`}
+        : `<div class="card">${emptyState({ icon: 'layers', title: 'Aún no hay binomios', text: 'Agrupa a los preparadores/as en parejas y asígnales una persona usuaria.' })}</div>`}
     </div>`;
 
   const formOpts = { workers, clients, teamCount: list.length, onSaved: () => ctx.reload() };
@@ -825,10 +894,10 @@ async function teams(ctx) {
     const t = list.find((x) => x.id === Number(card.dataset.team));
     if (e.target.closest('[data-edit]')) openTeamForm(t, formOpts);
     if (e.target.closest('[data-archive]')) {
-      if (t.active && !(await confirmDialog({ title: 'Archivar cuadrilla', message: `«${t.name}» dejará de aparecer a sus integrantes. Sus registros y objetivos se conservan.`, confirmLabel: 'Archivar' }))) return;
+      if (t.active && !(await confirmDialog({ title: 'Archivar binomio', message: `«${t.name}» dejará de aparecer a sus integrantes. Sus registros y objetivos se conservan.`, confirmLabel: 'Archivar' }))) return;
       await busy(e.target.closest('button'), async () => {
         await post('teams.toggle', { id: t.id });
-        toast(t.active ? 'Cuadrilla archivada' : 'Cuadrilla reactivada', 'success');
+        toast(t.active ? 'Binomio archivado' : 'Binomio reactivado', 'success');
         ctx.reload();
       });
     }
@@ -836,101 +905,17 @@ async function teams(ctx) {
 }
 
 // ---------------------------------------------------------------------------
-// Usuarios IFC+21
+// Personas usuarias
 // ---------------------------------------------------------------------------
 
-const DEFAULT_PROTOCOL_TEXT = [
-  'Mantener la calma y hablarle con voz tranquila y frases cortas.',
-  'Retirarle a un espacio con menos estímulos.',
-  'Ofrecerle su objeto o actividad de regulación.',
-  'No sujetar ni forzar el contacto físico salvo peligro inminente.',
-  'Avisar al profesorado responsable.',
-  'Si hay riesgo para su salud, llamar al 112.',
-].join('\n');
-
-function openClientForm(c, onSaved) {
-  const ta = (name, label, { rows = 3, hint = '', placeholder = '' } = {}) => `
-    <div class="field">
-      <label for="cf-${name}">${label}</label>
-      <textarea id="cf-${name}" name="${name}" rows="${rows}" placeholder="${esc(placeholder)}">${esc(c?.[name] || '')}</textarea>
-      ${hint ? `<span class="hint">${esc(hint)}</span>` : ''}
-    </div>`;
-  const body = `
-    <form class="stack-lg" novalidate>
-      <div class="notice notice-info">${icon('lock')}<span>Registra solo la información imprescindible para la atención. Recomendado: nombre de pila o iniciales y un código interno.</span></div>
-      <fieldset class="form-grid">
-        <legend class="fieldset-title">${icon('info')} Datos generales</legend>
-        <div class="field-row">
-          <div class="field"><label for="cf-name">Nombre <span class="req">*</span></label><input id="cf-name" name="name" maxlength="120" value="${esc(c?.name || '')}" placeholder="Ej.: Álex R."></div>
-          <div class="field"><label for="cf-code">Código interno</label><input id="cf-code" name="code" maxlength="20" value="${esc(c?.code || '')}" placeholder="Ej.: IFC-01"></div>
-        </div>
-        <div class="field-row">
-          <div class="field"><label for="cf-birth">Fecha de nacimiento</label><input id="cf-birth" type="date" name="birth_date" value="${esc(c?.birth_date || '')}"></div>
-          <div class="field"><label for="cf-group">Grupo</label><input id="cf-group" name="group_name" maxlength="80" value="${esc(c?.group_name || '')}" placeholder="Ej.: IFC+21 · 1.º"></div>
-        </div>
-        ${ta('general_info', 'Información general', { placeholder: 'Rutinas, preferencias, aspectos relevantes para la convivencia…' })}
-        ${ta('communication', 'Comunicación', { placeholder: 'Cómo se comunica, apoyos visuales, cómo darle instrucciones…' })}
-        ${ta('interests', 'Intereses y motivadores')}
-      </fieldset>
-      <fieldset class="form-grid">
-        <legend class="fieldset-title">${icon('heart')} Necesidades de apoyo</legend>
-        ${ta('support_needs', 'Necesidades de apoyo', { rows: 4, placeholder: 'Autonomía, desplazamientos, uso del dinero, habilidades sociales…' })}
-      </fieldset>
-      <fieldset class="form-grid">
-        <legend class="fieldset-title">${icon('pill')} Salud</legend>
-        <div class="field-row">${ta('allergies', 'Alergias', { rows: 2 })}${ta('medication', 'Medicación', { rows: 2, placeholder: 'Nombre, pauta y quién la administra' })}</div>
-        ${ta('health_notes', 'Otras observaciones de salud', { rows: 2 })}
-      </fieldset>
-      <fieldset class="form-grid">
-        <legend class="fieldset-title">${icon('siren')} Protocolo de emergencia (botón SOS)</legend>
-        ${ta('emergency_contact', 'Contacto de emergencia', { rows: 2, placeholder: 'Madre: 600 000 000\nTutor del centro: 900 000 000', hint: 'Los teléfonos se convierten en botones de llamada.' })}
-        <div class="field-row">${ta('crisis_signs', 'Señales de alerta', { hint: 'Una por línea.' })}${ta('crisis_triggers', 'Posibles desencadenantes', { hint: 'Uno por línea.' })}</div>
-        ${ta('crisis_protocol', 'Pasos de actuación ante una crisis', { rows: 6, hint: 'Un paso por línea; se muestran numerados en la pantalla SOS.' })}
-        <div><button type="button" class="btn btn-ghost btn-sm" data-template>${icon('file')} Usar plantilla de pasos</button></div>
-        ${ta('crisis_avoid', 'Qué NO hacer', { hint: 'Una pauta por línea.' })}
-      </fieldset>
-      <p class="form-error" hidden></p>
-    </form>`;
-  const m = modal({
-    title: c ? `Editar ficha · ${c.name}` : 'Nueva ficha de usuario',
-    size: 'lg',
-    backdrop: false,
-    body,
-    actions: [
-      { label: 'Cancelar' },
-      {
-        label: 'Guardar ficha', variant: 'primary', icon: 'check',
-        onClick: async ({ close, body: b }) => {
-          const form = b.querySelector('form');
-          const v = formValues(form);
-          if (!v.name.trim()) return showFormError(form, 'El nombre es obligatorio.');
-          try {
-            const r = await post('clients.save', { id: c?.id, ...v });
-            toast('Ficha guardada', 'success');
-            close();
-            onSaved?.(r.id);
-          } catch (e) {
-            showFormError(form, e.message);
-          }
-          return undefined;
-        },
-      },
-    ],
-  });
-  m.body.querySelector('[data-template]').addEventListener('click', () => {
-    const t = m.body.querySelector('[name=crisis_protocol]');
-    if (t.value.trim() && !window.confirm('¿Sustituir los pasos actuales por la plantilla?')) return;
-    t.value = DEFAULT_PROTOCOL_TEXT;
-  });
-}
 
 async function clientsAdmin(ctx) {
   const list = await get('clients.list');
   if (!ctx.isActive()) return;
   ctx.el.innerHTML = `
     <div class="page-actions">
-      <div class="notice notice-info" style="flex:1 1 320px">${icon('lock')}<span>Datos de categoría especial (salud). Las trabajadoras solo ven las fichas de los usuarios de su cuadrilla, en modo lectura.</span></div>
-      <button type="button" class="btn btn-primary" data-new>${icon('plus')} Nueva ficha</button>
+      <div class="notice notice-info" style="flex:1 1 320px">${icon('lock')}<span>Datos protegidos (salud, discapacidad, prestaciones): se guardan cifrados. Cada preparador/a solo ve el expediente de la persona de su binomio.</span></div>
+      <button type="button" class="btn btn-primary" data-new>${icon('plus')} Alta de persona usuaria</button>
     </div>
     <div class="cards-grid">
       ${list.length ? list.map((c) => {
@@ -941,24 +926,26 @@ async function clientsAdmin(ctx) {
               ${avatar(c.name, c.active ? '#0B7A6E' : '#94a3b8', 'lg')}
               <div class="client-card-body">
                 <strong>${esc(c.name)}</strong>
-                <span class="sub">${esc([c.code, c.group_name, age != null ? `${age} años` : ''].filter(Boolean).join(' · ')) || '&nbsp;'}</span>
+                <span class="sub">${esc([c.code, c.program, WORKSHOPS[c.workshop], age != null ? `${age} años` : ''].filter(Boolean).join(' · ')) || '&nbsp;'}</span>
                 <div class="client-card-flags">
                   ${c.active ? '' : badge('Desactivada', 'gray')}
+                  ${badge(`IPI: ${IPI_STATUS[c.ipi_status]?.label || 'sin empezar'}`, IPI_STATUS[c.ipi_status]?.variant || 'gray', 'map')}
+                  ${badge(c.interview_status === 'completa' ? 'Entrevista hecha' : 'Entrevista pendiente', c.interview_status === 'completa' ? 'green' : 'gray', 'message')}
                   ${c.has_allergies ? badge('Alergias', 'red', 'alert') : ''}
                   ${c.has_medication ? badge('Medicación', 'blue', 'pill') : ''}
                 </div>
               </div>
             </div>
             ${c.support_summary ? `<p class="small muted" style="margin-top:10px">${esc(c.support_summary)}</p>` : ''}
-            <div class="team-members">${c.teams.map((t) => `<span class="member-chip"><span class="avatar xs" style="--av:${esc(t.color)}"></span>${esc(t.name)}</span>`).join('') || '<span class="small muted">Sin cuadrilla asignada</span>'}</div>
+            <div class="team-members">${c.teams.map((t) => `<span class="member-chip"><span class="avatar xs" style="--av:${esc(t.color)}"></span>${esc(t.name)}</span>`).join('') || '<span class="small muted">Sin binomio asignado</span>'}</div>
             <div class="card-actions">
-              <a class="btn btn-secondary btn-sm" href="#/usuarios/${c.id}">${icon('eye')} Ver ficha</a>
+              <a class="btn btn-secondary btn-sm" href="#/usuarios/${c.id}">${icon('eye')} Expediente</a>
               <button type="button" class="btn btn-ghost btn-sm" data-edit>${icon('edit')} Editar</button>
               <span class="spacer"></span>
               <button type="button" class="btn btn-ghost btn-sm" data-toggle>${c.active ? 'Desactivar' : 'Reactivar'}</button>
             </div>
           </article>`;
-      }).join('') : `<div class="card">${emptyState({ icon: 'idcard', title: 'Aún no hay fichas', text: 'Crea las fichas de los usuarios del programa IFC+21 para asignarlos a las cuadrillas.' })}</div>`}
+      }).join('') : `<div class="card">${emptyState({ icon: 'idcard', title: 'Aún no hay personas usuarias', text: 'Da de alta al alumnado IFC+21 / CFGB que recibe el servicio de la agencia y asígnalo a un binomio.' })}</div>`}
     </div>`;
 
   ctx.el.querySelector('[data-new]').addEventListener('click', () => openClientForm(null, () => ctx.reload()));
@@ -973,7 +960,7 @@ async function clientsAdmin(ctx) {
     }
     const toggle = e.target.closest('[data-toggle]');
     if (toggle) {
-      if (c.active && !(await confirmDialog({ title: 'Desactivar ficha', message: `La ficha de ${c.name} dejará de ser visible para las trabajadoras. Su historial se conserva.`, confirmLabel: 'Desactivar', danger: true }))) return;
+      if (c.active && !(await confirmDialog({ title: 'Desactivar ficha', message: `El expediente de ${c.name} dejará de ser visible para las preparadoras. Su historial se conserva.`, confirmLabel: 'Desactivar', danger: true }))) return;
       await busy(toggle, async () => {
         await post('clients.toggle', { id });
         toast(c.active ? 'Ficha desactivada' : 'Ficha reactivada', 'success');
@@ -984,19 +971,7 @@ async function clientsAdmin(ctx) {
 }
 
 async function clientView(ctx) {
-  const c = await get('clients.get', { id: ctx.params.id });
-  if (!ctx.isActive()) return;
-  ctx.setTitle(c.name, 'Ficha de usuario IFC+21');
-  ctx.el.innerHTML = `
-    <div class="page-actions">
-      <span class="spacer"></span>
-      <button type="button" class="btn btn-secondary" data-edit>${icon('edit')} Editar ficha</button>
-      <button type="button" class="btn btn-danger" data-sos>${icon('siren')} Ver pantalla SOS</button>
-    </div>
-    ${clientProfileHTML(c, { admin: true })}`;
-  bindClientProfile(ctx.el, { navigate: ctx.navigate });
-  ctx.el.querySelector('[data-edit]').addEventListener('click', () => openClientForm(c, () => ctx.reload()));
-  ctx.el.querySelector('[data-sos]').addEventListener('click', () => openSOS(c));
+  await renderClientFile(ctx, { admin: true });
 }
 
 // ---------------------------------------------------------------------------
@@ -1018,18 +993,18 @@ const OBJECTIVE_SUGGESTIONS = [
 function openObjectiveForm(o, { teamsList, week, preselect = [], onSaved }) {
   const body = `
     <form class="form-grid" novalidate>
-      ${o ? `<p class="muted">Cuadrilla: <strong>${esc(o.team_name)}</strong>${o.client_name ? ` · ${esc(o.client_name)}` : ''}</p>` : `
+      ${o ? `<p class="muted">Binomio: <strong>${esc(o.team_name)}</strong>${o.client_name ? ` · ${esc(o.client_name)}` : ''}</p>` : `
         <div class="field">
-          <span class="field-label">Cuadrillas <span class="req">*</span></span>
+          <span class="field-label">Binomios <span class="req">*</span></span>
           <div class="pick-list">
             ${teamsList.map((t) => `
               <label class="pick">
                 <input type="checkbox" name="team_ids[]" value="${t.id}" ${preselect.includes(t.id) ? 'checked' : ''}>
                 <span class="avatar sm" style="--av:${esc(t.color)}">${icon('users')}</span>
                 <span class="pick-body"><strong>${esc(t.name)}</strong><span>${esc(t.client_name || 'Sin usuario')}</span></span>
-              </label>`).join('') || '<p class="small muted">Primero crea alguna cuadrilla.</p>'}
+              </label>`).join('') || '<p class="small muted">Primero crea algún binomio.</p>'}
           </div>
-          <span class="hint">Puedes asignar el mismo objetivo a varias cuadrillas a la vez.</span>
+          <span class="hint">Puedes asignar el mismo objetivo a varios binomios a la vez.</span>
         </div>`}
       <div class="field">
         <label for="of-title">Objetivo <span class="req">*</span></label>
@@ -1055,11 +1030,11 @@ function openObjectiveForm(o, { teamsList, week, preselect = [], onSaved }) {
         onClick: async ({ close, body: b }) => {
           const form = b.querySelector('form');
           const v = formValues(form);
-          if (!o && !v.team_ids.length) return showFormError(form, 'Selecciona al menos una cuadrilla.');
+          if (!o && !v.team_ids.length) return showFormError(form, 'Selecciona al menos un binomio.');
           if (!v.title.trim()) return showFormError(form, 'Escribe el objetivo.');
           try {
             const r = await post('objectives.save', { id: o?.id, ...v });
-            toast(r.ids.length > 1 ? `Objetivo asignado a ${r.ids.length} cuadrillas` : 'Objetivo guardado', 'success');
+            toast(r.ids.length > 1 ? `Objetivo asignado a ${r.ids.length} binomios` : 'Objetivo guardado', 'success');
             close();
             onSaved?.();
           } catch (e) {
@@ -1102,8 +1077,8 @@ async function objectivesAdmin(ctx) {
             </div>
             ${list.length ? `<div class="cards-grid">${list.map((o) => objectiveCard(o, { admin: true })).join('')}</div>` : '<div class="card"><p class="small muted">Sin objetivos para esta semana.</p></div>'}
           </section>`;
-      }).join('') : `<div class="card">${emptyState({ icon: 'layers', title: 'Primero crea las cuadrillas', text: 'Los objetivos se asignan a cuadrillas.', action: '<a class="btn btn-primary" href="#/cuadrillas">Ir a Cuadrillas</a>' })}</div>`}
-      ${orphan.length ? `<section class="team-block"><div class="team-title"><h3>Cuadrillas archivadas</h3></div><div class="cards-grid">${orphan.map((o) => objectiveCard(o, { admin: true })).join('')}</div></section>` : ''}`;
+      }).join('') : `<div class="card">${emptyState({ icon: 'layers', title: 'Primero crea los binomios', text: 'Los objetivos se asignan a binomios.', action: '<a class="btn btn-primary" href="#/cuadrillas">Ir a Binomias</a>' })}</div>`}
+      ${orphan.length ? `<section class="team-block"><div class="team-title"><h3>Binomios archivados</h3></div><div class="cards-grid">${orphan.map((o) => objectiveCard(o, { admin: true })).join('')}</div></section>` : ''}`;
   };
   render();
 
@@ -1211,7 +1186,7 @@ async function announcementsAdmin(ctx) {
   const items = data.items;
   ctx.el.innerHTML = `
     <div class="page-actions">
-      <p class="muted small" style="flex:1 1 240px">Noticias, recordatorios y cambios de protocolo para toda la plantilla. Cada trabajadora confirma su lectura.</p>
+      <p class="muted small" style="flex:1 1 240px">Noticias, recordatorios y cambios de protocolo para todo el equipo. Cada preparador/a confirma su lectura.</p>
       <button type="button" class="btn btn-primary" data-new>${icon('plus')} Nuevo comunicado</button>
     </div>
     <div data-list>
@@ -1260,9 +1235,9 @@ function openIncidentManage(inc, onSaved) {
         <div class="field"><span class="field-label">Estado del seguimiento</span>
           <div class="seg seg-block">${Object.entries(INC_STATUS).map(([k, s]) => `<label><input type="radio" name="status" value="${k}" ${inc.status === k ? 'checked' : ''}>${esc(s.label)}</label>`).join('')}</div>
         </div>
-        <div class="field"><label for="im-res">Respuesta / medidas adoptadas</label><textarea id="im-res" name="resolution" rows="4" placeholder="La trabajadora verá esta respuesta en su listado de incidencias.">${esc(inc.resolution || '')}</textarea></div>
+        <div class="field"><label for="im-res">Respuesta / medidas adoptadas</label><textarea id="im-res" name="resolution" rows="4" placeholder="El preparador/a verá esta respuesta en su listado de incidencias.">${esc(inc.resolution || '')}</textarea></div>
       </section>
-      ${inc.resolved_at ? `<p class="small muted">Cerrada por ${esc(inc.resolved_by_name || 'Dirección')} · ${fmt.dateTime(inc.resolved_at)}</p>` : ''}
+      ${inc.resolved_at ? `<p class="small muted">Cerrada por ${esc(inc.resolved_by_name || 'la docente')} · ${fmt.dateTime(inc.resolved_at)}</p>` : ''}
     </form>`;
   modal({
     title: 'Seguimiento de incidencia',
@@ -1321,7 +1296,7 @@ function reportHTML(r) {
 
   const summaryTable = s.length ? `
     <table>
-      <thead><tr><th>Trabajadora</th><th class="num">Días</th><th class="num">Horas efectivas</th><th class="num">Registros</th><th>Por tipo</th><th class="num">Logro medio</th><th class="num">Destacadas</th><th class="num">Evaluados</th><th class="num">Nota media</th><th class="num">Incidencias</th><th class="num">Act. objetivos</th></tr></thead>
+      <thead><tr><th>Preparador/a</th><th class="num">Días</th><th class="num">Horas efectivas</th><th class="num">Registros</th><th>Por tipo</th><th class="num">Logro medio</th><th class="num">Destacadas</th><th class="num">Evaluados</th><th class="num">Nota media</th><th class="num">Incidencias</th><th class="num">Act. objetivos</th></tr></thead>
       <tbody>${s.map((w) => `
         <tr>
           <td>${esc(w.name)}${w.employee_code ? `<br><small>Nº ${esc(w.employee_code)}</small>` : ''}</td>
@@ -1333,7 +1308,7 @@ function reportHTML(r) {
           <td class="num">${w.incidents}</td><td class="num">${w.objective_updates}</td>
         </tr>`).join('')}
       </tbody>
-    </table>` : '<p>No hay trabajadoras activas en el alcance seleccionado.</p>';
+    </table>` : '<p>No hay preparadores/as activos en el alcance seleccionado.</p>';
 
   const detailHTML = detail ? `
     <h2>Detalle de intervenciones (${detail.interventions.length})</h2>
@@ -1350,34 +1325,22 @@ function reportHTML(r) {
       <thead><tr><th>Fecha</th><th>Entrada</th><th>Salida</th><th class="num">Pausas</th><th class="num">Tiempo efectivo</th><th>Observaciones</th></tr></thead>
       <tbody>${detail.shifts.map((sh) => `<tr><td>${fmt.date(sh.work_date)}</td><td>${fmt.time(sh.clock_in)}</td><td>${sh.clock_out ? fmt.time(sh.clock_out) : 'Abierta'}</td><td class="num">${sh.pauses_count} (${fmt.duration(sh.paused_seconds)})</td><td class="num">${fmt.duration(sh.worked_seconds)}</td><td>${esc(sh.note || '')}</td></tr>`).join('')}</tbody>
     </table>` : '<p>Sin jornadas registradas en el periodo.</p>'}
-    <div class="report-sign"><div>Dirección / RRHH</div><div>Trabajadora: ${esc(s[0]?.name || '')}</div></div>` : '';
+    <div class="report-sign"><div>Docente</div><div>Preparador/a: ${esc(s[0]?.name || '')}</div></div>` : '';
 
   return `
     <div class="report">
       <header class="report-head">
         ${LOGO}
-        <div><h1>Informe de actividad${detail ? ' individual' : ''}</h1><p>Integración Social · Aplicación de trabajo</p></div>
+        <div><h1>Informe de actividad${detail ? ' individual' : ''}</h1><p>Agencia Simulada ALMA-Talent · CIFP Tony Gallardo</p></div>
         <div class="report-meta">Periodo: ${fmt.date(r.from)} – ${fmt.date(r.to)}<br>Generado: ${fmt.dateTime(r.generated_at)}<br>Responsable: ${esc(session.user.name)}</div>
       </header>
-      <h2>Resumen de desempeño por trabajadora</h2>
+      <h2>Resumen de desempeño por preparador/a</h2>
       ${summaryTable}
       ${detailHTML}
-      <p class="report-foot">Documento generado automáticamente por la aplicación de trabajo. Contiene información confidencial sobre usuarios del programa IFC+21: no lo difundas fuera del ámbito educativo.</p>
+      <p class="report-foot">Documento generado por la plataforma de la Agencia Simulada ALMA-Talent. Contiene datos personales protegidos (LOPD/RGPD): no lo difundas fuera del ámbito educativo.</p>
     </div>`;
 }
 
-function printHTML(html) {
-  const area = document.getElementById('print-area');
-  area.innerHTML = html;
-  document.body.classList.add('printing');
-  const done = () => {
-    document.body.classList.remove('printing');
-    area.innerHTML = '';
-    window.removeEventListener('afterprint', done);
-  };
-  window.addEventListener('afterprint', done);
-  window.print();
-}
 
 async function reports(ctx) {
   const [users, years] = await Promise.all([get('users.list'), get('users.years')]);
@@ -1391,7 +1354,7 @@ async function reports(ctx) {
       <form class="toolbar" data-filters style="margin:0">
         <div class="field"><label for="rp-from">Desde</label><input id="rp-from" type="date" name="from" value="${today.slice(0, 8)}01" max="${today}"></div>
         <div class="field"><label for="rp-to">Hasta</label><input id="rp-to" type="date" name="to" value="${today}" max="${today}"></div>
-        <div class="field"><label for="rp-user">Trabajadora</label><select id="rp-user" name="user_id">${options(workers.map((w) => [w.id, w.name]), '', { empty: 'Toda la plantilla' })}</select></div>
+        <div class="field"><label for="rp-user">Preparador/a</label><select id="rp-user" name="user_id">${options(workers.map((w) => [w.id, w.name]), '', { empty: 'Toda la plantilla' })}</select></div>
         ${years.length > 1 ? `<div class="field"><label for="rp-year">Curso académico</label><select id="rp-year" name="year">${options(years.map((y) => [y, y]), '', { empty: 'Alumnado activo' })}</select><span class="hint">Para consultar una promoción ya archivada.</span></div>` : ''}
       </form>
     </section>
@@ -1400,18 +1363,18 @@ async function reports(ctx) {
         <header class="card-head"><h3>${icon('download')} Exportar a CSV</h3></header>
         <p class="small muted" style="margin-bottom:12px">Se abre directamente en Excel u hojas de cálculo (separador «;», UTF-8).</p>
         <div class="stack">
-          ${[['interventions', 'Diario de intervenciones y evaluaciones', 'book'], ['shifts', 'Fichajes y horas efectivas', 'clock'], ['incidents', 'Incidencias', 'alert'], ['objectives', 'Objetivos semanales', 'target']]
+          ${[['interventions', 'Cuaderno de campo y evaluaciones', 'book'], ['shifts', 'Fichajes y horas efectivas', 'clock'], ['incidents', 'Incidencias', 'alert'], ['objectives', 'Objetivos semanales', 'target'], ['companies', 'Empresas (prospección)', 'building']]
             .map(([k, l, ic]) => `<button type="button" class="btn btn-secondary btn-block" style="justify-content:flex-start" data-export="${k}">${icon(ic)} ${l}</button>`).join('')}
         </div>
       </section>
       <section class="card">
         <header class="card-head"><h3>${icon('printer')} Informe en PDF</h3></header>
-        <p class="small muted" style="margin-bottom:12px">Informe de desempeño listo para imprimir o «Guardar como PDF». Si eliges una trabajadora incluye el detalle de sus intervenciones, evaluaciones y jornadas, con espacio para firmas.</p>
+        <p class="small muted" style="margin-bottom:12px">Informe de desempeño listo para imprimir o «Guardar como PDF». Si eliges un preparador/a incluye el detalle de sus intervenciones, evaluaciones y jornadas, con espacio para firmas.</p>
         <button type="button" class="btn btn-primary btn-block" data-report>${icon('file')} Generar informe</button>
       </section>
       <section class="card">
         <header class="card-head"><h3>${icon('shield')} Copia de seguridad</h3></header>
-        <p class="small muted" style="margin-bottom:12px">Un único ZIP con los cuatro CSV (diario, fichajes, incidencias y objetivos) de todo el histórico. Para guardarla aparte del hosting.</p>
+        <p class="small muted" style="margin-bottom:12px">Un único ZIP con los CSV (cuaderno de campo, fichajes, incidencias, objetivos y empresas) de todo el histórico. Para guardarla aparte del hosting.</p>
         <button type="button" class="btn btn-secondary btn-block" data-backup>${icon('download')} Descargar copia completa (.zip)</button>
       </section>
     </div>
@@ -1431,7 +1394,7 @@ async function reports(ctx) {
         <header class="card-head"><h3>${icon('eye')} Vista previa</h3><button type="button" class="btn btn-primary" data-print>${icon('printer')} Imprimir / Guardar PDF</button></header>
         <div class="table-wrap" style="padding:18px">${html}</div>
       </section>`;
-    preview.querySelector('[data-print]').addEventListener('click', () => printHTML(html));
+    preview.querySelector('[data-print]').addEventListener('click', () => printDocument(html));
     preview.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
 }
@@ -1445,7 +1408,7 @@ async function moreAdmin(ctx) {
   ctx.el.innerHTML = `
     <section class="card profile-head">
       ${avatar(u.name, u.color, 'xl')}
-      <div><h2>${esc(u.name)}</h2><p class="sub">Dirección / RRHH</p></div>
+      <div><h2>${esc(u.name)}</h2><p class="sub">Docente / Administración</p></div>
     </section>
     ${adminNav.sidebar.map((g) => `
       <p class="eyebrow" style="margin:20px 4px 8px">${esc(g.group)}</p>
@@ -1455,6 +1418,7 @@ async function moreAdmin(ctx) {
     <p class="eyebrow" style="margin:20px 4px 8px">Cuenta</p>
     <section class="card card-flush"><ul class="menu-list">
       ${themeToggleItem()}
+      ${contrastToggleItem()}
       ${canOfferInstall() ? `<li><button type="button" data-install>${icon('phoneApp')} Instalar la aplicación<span class="chev">${icon('right')}</span></button></li>` : ''}
       <li><button type="button" class="danger" data-logout>${icon('logout')} Cerrar sesión</button></li>
     </ul></section>`;
@@ -1464,15 +1428,15 @@ async function moreAdmin(ctx) {
 }
 
 export const adminRoutes = [
-  { path: '/panel', title: 'Panel de supervisión', subtitle: 'Actividad de la plantilla en tiempo real', wide: true, render: panel },
-  { path: '/evaluar', title: 'Evaluación de intervenciones', subtitle: 'Rúbrica de calidad del diario', render: evaluate },
-  { path: '/diario', title: 'Diario de intervenciones', wide: true, render: diaryAdmin },
+  { path: '/panel', title: 'Cuadro de mando', subtitle: 'Agencia ALMA-Talent · IPIs, empresas y actividad', wide: true, render: panel },
+  { path: '/evaluar', title: 'Evaluación del cuaderno', subtitle: 'Feedback y validación docente con rúbrica', render: evaluate },
+  { path: '/diario', title: 'Cuaderno de campo', subtitle: 'Todos los registros de los binomios', wide: true, render: diaryAdmin },
   { path: '/fichajes', title: 'Control de presencia', subtitle: 'Fichajes y horas efectivas', wide: true, render: shiftsAdmin },
   { path: '/incidencias', title: 'Incidencias', render: incidentsAdmin },
-  { path: '/plantilla', title: 'Plantilla', subtitle: 'Cuentas de acceso del personal', wide: true, render: staff },
-  { path: '/cuadrillas', title: 'Cuadrillas', subtitle: 'Parejas y tríos de trabajo', wide: true, render: teams },
-  { path: '/usuarios', title: 'Usuarios IFC+21', subtitle: 'Fichas y protocolos', wide: true, render: clientsAdmin },
-  { path: '/usuarios/:id', title: 'Ficha de usuario', nav: '/usuarios', back: '/usuarios', render: clientView },
+  { path: '/plantilla', title: 'Cuentas y roles', subtitle: 'Accesos de docentes, preparadoras, talleres y personas usuarias', wide: true, render: staff },
+  { path: '/cuadrillas', title: 'Binomios', subtitle: 'Parejas TSIS – persona usuaria', wide: true, render: teams },
+  { path: '/usuarios', title: 'Personas usuarias', subtitle: 'Expedientes IFC+21 / CFGB', wide: true, render: clientsAdmin },
+  { path: '/usuarios/:id', title: 'Expediente', nav: '/usuarios', back: '/usuarios', render: clientView },
   { path: '/objetivos', title: 'Objetivos semanales', wide: true, render: objectivesAdmin },
   { path: '/avisos', title: 'Tablón de comunicados', render: announcementsAdmin },
   { path: '/informes', title: 'Informes y exportación', render: reports },

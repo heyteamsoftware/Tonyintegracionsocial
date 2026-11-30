@@ -22,4 +22,8 @@ return [
     'debug'         => false,
     // Contraseña para entrar a la app, guardada como hash (password_hash). Vacío = sin contraseña.
     'app_password_hash' => '',
+    // Clave de cifrado de los datos personales y de salud (32 bytes en base64).
+    // Genérala una sola vez con: php -r "echo base64_encode(random_bytes(32));"
+    // Si se pierde o se cambia, los datos ya cifrados no se pueden recuperar.
+    'data_key' => '',
 ];
