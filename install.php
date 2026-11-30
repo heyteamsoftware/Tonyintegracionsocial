@@ -19,7 +19,7 @@ $error = '';
 $done = null;
 
 try {
-    date_default_timezone_set((string)(config('timezone') ?: 'Europe/Madrid'));
+    date_default_timezone_set((string)(config('timezone') ?: 'Atlantic/Canary'));
     $checks[] = [true, 'Archivo api/config.php'];
     $configOk = true;
 } catch (Throwable $e) {

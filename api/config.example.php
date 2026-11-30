@@ -8,13 +8,13 @@ if (!defined('APP')) {
 
 return [
     'db' => [
-        'host' => 'sql100.infinityfree.com',
+        'host' => 'localhost',
         'port' => 3306,
-        'name' => 'if0_XXXXXXXX_integracionsocial',
-        'user' => 'if0_XXXXXXXX',
+        'name' => 'tony_integracion',
+        'user' => 'tony_integracion',
         'pass' => '',
     ],
-    'timezone'      => 'Europe/Madrid',
+    'timezone'      => 'Atlantic/Canary',
     // Clave que pide install.php para crear la cuenta de Dirección.
     'install_key'   => 'cambia-esta-clave',
     'upload_max_mb' => 6,

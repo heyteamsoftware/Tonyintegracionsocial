@@ -18,7 +18,7 @@ if (!is_file(STORAGE_DIR . '/selftest.enabled')) {
     http_response_code(404);
     exit("Not found\n");
 }
-date_default_timezone_set((string)(config('timezone') ?: 'Europe/Madrid'));
+date_default_timezone_set((string)(config('timezone') ?: 'Atlantic/Canary'));
 
 $lines = [];
 $failures = 0;

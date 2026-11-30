@@ -9,7 +9,7 @@ header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 
 try {
-    date_default_timezone_set((string)(config('timezone') ?: 'Europe/Madrid'));
+    date_default_timezone_set((string)(config('timezone') ?: 'Atlantic/Canary'));
     start_session();
     $route = (string)($_GET['r'] ?? '');
     if (!in_array($route, GATE_EXEMPT, true) && !app_gate_open()) {
