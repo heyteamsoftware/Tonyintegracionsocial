@@ -178,7 +178,7 @@ const personUser = { id: 21, role: 'user', name: 'Álex R.', position: 'Persona 
 const whoAmI = (role) => ({ admin, worker: me, support: supportUser, user: personUser }[role] || null);
 
 Object.assign(routes, {
-  'auth.me': (role) => ({ user: whoAmI(role), csrf: 'x'.repeat(40), gate: false, server_ts: 0 }),
+  'auth.me': (role) => ({ user: whoAmI(role), csrf: 'x'.repeat(40), gate: role === 'gate', server_ts: 0 }),
   'auth.roster': () => ({
     admins: [{ id: admin.id, name: admin.name, color: admin.color }],
     groups: teams.map((t) => ({ id: t.id, name: t.name, color: t.color, members: t.members })),

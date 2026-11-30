@@ -169,8 +169,9 @@ function startApp(fresh) {
 // Al publicar una actualización: cambia `id` (fecha nueva) y reescribe `items`.
 // Cada persona ve el aviso una vez por versión, en este mismo dispositivo.
 const RELEASE = {
-  id: '2026-11-30',
+  id: '2026-11-30-2',
   items: [
+    { icon: 'phoneApp', title: 'Mejor en el móvil', text: 'El formulario del cuaderno y el panel ya caben en pantallas pequeñas. El botón ahora dice «Guardar en el cuaderno».', roles: ['admin', 'worker'] },
     { icon: 'sparkles', title: 'Ahora somos la Agencia ALMA-Talent', text: 'La app sigue la especificación de la agencia: binomios, personas usuarias y cuaderno de campo.', roles: ['admin', 'worker'] },
     { icon: 'idcard', title: 'Expediente completo', text: 'Cada persona usuaria tiene ficha ampliada, entrevista diagnóstica, plan de acción (IPI) con firma, derivaciones y cuaderno.', roles: ['admin', 'worker'] },
     { icon: 'building', title: 'Prospección de empresas', text: 'Nuevo directorio de empresas con análisis del puesto, tareas, ambiente y bitácora de contactos.', roles: ['admin', 'worker'] },

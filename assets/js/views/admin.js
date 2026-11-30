@@ -1077,7 +1077,7 @@ async function objectivesAdmin(ctx) {
             </div>
             ${list.length ? `<div class="cards-grid">${list.map((o) => objectiveCard(o, { admin: true })).join('')}</div>` : '<div class="card"><p class="small muted">Sin objetivos para esta semana.</p></div>'}
           </section>`;
-      }).join('') : `<div class="card">${emptyState({ icon: 'layers', title: 'Primero crea los binomios', text: 'Los objetivos se asignan a binomios.', action: '<a class="btn btn-primary" href="#/cuadrillas">Ir a Binomias</a>' })}</div>`}
+      }).join('') : `<div class="card">${emptyState({ icon: 'layers', title: 'Primero crea los binomios', text: 'Los objetivos se asignan a binomios.', action: '<a class="btn btn-primary" href="#/cuadrillas">Ir a Binomios</a>' })}</div>`}
       ${orphan.length ? `<section class="team-block"><div class="team-title"><h3>Binomios archivados</h3></div><div class="cards-grid">${orphan.map((o) => objectiveCard(o, { admin: true })).join('')}</div></section>` : ''}`;
   };
   render();

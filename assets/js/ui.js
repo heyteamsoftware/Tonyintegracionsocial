@@ -262,7 +262,7 @@ export const RUBRIC = [
   },
   {
     key: 'relevance', label: 'Adecuación de la intervención',
-    hint: 'Pertinente a las necesidades del usuario y al objetivo.',
+    hint: 'Pertinente a las necesidades de la persona usuaria y al objetivo.',
     levels: ['No se ajusta a necesidades ni objetivos', 'Relación débil con el objetivo', 'Adecuada a necesidades y objetivo', 'Muy ajustada y con decisiones justificadas'],
   },
   {
@@ -272,7 +272,7 @@ export const RUBRIC = [
   },
   {
     key: 'completeness', label: 'Registro completo y reflexión',
-    hint: 'Contexto, actuación, respuesta del usuario y propuesta de mejora.',
+    hint: 'Contexto, actuación, respuesta de la persona usuaria y propuesta de mejora.',
     levels: ['Faltan elementos esenciales', 'Registro incompleto', 'Completo y con valoración', 'Completo, reflexivo y con propuestas de mejora'],
   },
 ];

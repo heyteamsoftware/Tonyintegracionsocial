@@ -278,7 +278,7 @@ export function openRubric(it, { onSaved, hasNext = false } = {}) {
         <span class="small muted" data-missing></span>
       </div>
       <div class="field">
-        <label for="rubric-fb-${it.id}">Retroalimentación para la trabajadora</label>
+        <label for="rubric-fb-${it.id}">Retroalimentación para el preparador/a</label>
         <div class="chips">${QUICK_FEEDBACK.map((q) => `<button type="button" class="chip-btn" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
         <textarea id="rubric-fb-${it.id}" name="feedback" rows="4" placeholder="Comentario constructivo sobre el registro…">${esc(e.feedback || '')}</textarea>
       </div>
@@ -334,8 +334,8 @@ export const textBlock = (v, empty = 'Sin información registrada.') => (hasText
 
 const DEFAULT_PROTOCOL = [
   'Mantén la calma. Habla despacio, con voz tranquila y frases cortas.',
-  'Reduce estímulos: aleja al usuario del ruido, del público o de lo que ha provocado la situación.',
-  'Garantiza la seguridad: retira objetos peligrosos y no dejes solo al usuario.',
+  'Reduce estímulos: aleja a la persona del ruido, del público o de lo que ha provocado la situación.',
+  'Garantiza la seguridad: retira objetos peligrosos y no la dejes sola.',
   'No lo sujetes ni fuerces el contacto físico salvo peligro inminente.',
   'Avisa inmediatamente al profesorado responsable.',
   'Si hay riesgo para la salud o la integridad física, llama al 112.',
@@ -349,7 +349,7 @@ export function openSOS(c) {
   const specific = steps.length > 0;
   const list = (v) => (lines(v).length ? `<ul class="sos-list">${lines(v).map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : '<p class="muted">Sin información registrada.</p>');
   const body = `
-    <p class="sos-calm">Mantén la calma. Prioriza la seguridad del usuario, la tuya y la de quienes estén cerca.</p>
+    <p class="sos-calm">Mantén la calma. Prioriza la seguridad de la persona usuaria, la tuya y la de quienes estén cerca.</p>
     <a class="btn btn-danger btn-lg btn-block" href="tel:112">${icon('phone')} Llamar al 112</a>
     <section class="sos-section">
       <h3>${specific ? 'Pasos de actuación' : 'Pautas generales de actuación'}</h3>
@@ -371,7 +371,7 @@ export function openSOS(c) {
     </section>
     <section class="sos-section">
       <h3>Contacto de emergencia</h3>
-      <div class="sos-contact">${hasText(c.emergency_contact) ? linkifyPhones(c.emergency_contact) : '<span class="muted">No registrado. Contacta con Dirección.</span>'}</div>
+      <div class="sos-contact">${hasText(c.emergency_contact) ? linkifyPhones(c.emergency_contact) : '<span class="muted">No registrado. Avisa a la docente.</span>'}</div>
     </section>
     ${['admin', 'worker'].includes(session.user?.role) ? `<button type="button" class="btn btn-secondary btn-lg btn-block sos-section" data-incident>${icon('file')} Registrar incidencia</button>` : ''}`;
 
@@ -422,7 +422,7 @@ export async function openIncidentForm({ clientId = '', clients = null, severity
     actions: [
       { label: 'Cancelar' },
       {
-        label: 'Enviar a Dirección', variant: 'danger', icon: 'alert',
+        label: 'Enviar a la docente', variant: 'danger', icon: 'alert',
         onClick: async ({ close, body: b }) => {
           const form = b.querySelector('form');
           const v = formValues(form);
@@ -432,7 +432,7 @@ export async function openIncidentForm({ clientId = '', clients = null, severity
           }
           try {
             const saved = await post('incidents.save', v);
-            toast('Incidencia enviada a Dirección', 'success');
+            toast('Incidencia enviada a la docente', 'success');
             close();
             onSaved?.(saved);
           } catch (e) {
@@ -461,7 +461,7 @@ export function incidentCard(inc, { admin = false } = {}) {
         ${admin ? `<span class="meta">${icon('user')}${esc(inc.user_name)}</span>` : ''}
         ${inc.client_name ? `<span class="meta">${icon('idcard')}${esc(inc.client_name)}</span>` : ''}
       </div>
-      ${hasText(inc.resolution) ? `<div class="notice notice-success" style="margin-top:12px">${icon('check')}<div><strong>Respuesta de Dirección</strong><br>${nl2br(inc.resolution)}</div></div>` : ''}
+      ${hasText(inc.resolution) ? `<div class="notice notice-success" style="margin-top:12px">${icon('check')}<div><strong>Respuesta de la docente</strong><br>${nl2br(inc.resolution)}</div></div>` : ''}
     </article>`;
 }
 
@@ -489,7 +489,7 @@ export function announcementCard(a, { admin = false, total = 0 } = {}) {
         ${unread ? badge('Nuevo', 'blue') : ''}
       </div>
       <h3>${esc(a.title)}</h3>
-      <p class="ann-meta">${esc(a.author_name || 'Dirección')} · ${fmt.dateTime(a.created_at)}${a.updated_at ? ' · actualizado' : ''}</p>
+      <p class="ann-meta">${esc(a.author_name || 'Docente')} · ${fmt.dateTime(a.created_at)}${a.updated_at ? ' · actualizado' : ''}</p>
       <div class="ann-body ${long ? 'clamp' : ''}">${nl2br(a.body)}</div>
       ${long ? '<button type="button" class="btn btn-ghost btn-sm" data-expand>Leer completo</button>' : ''}
       <div class="ann-foot">${foot}</div>

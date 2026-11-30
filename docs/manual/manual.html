@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual ALMA-Talent</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#10231a;--soft:#4b5d53;--line:#dfe7e2;--green:#15803d;--deep:#14532d;--call:#ea580c}
+*{box-sizing:border-box;min-width:0}
+@page{size:A4;margin:11mm 12mm}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;background:#fff;color:var(--ink);font:10.5pt/1.5 Figtree,system-ui,sans-serif}
+.page{max-width:186mm;margin:0 auto}
+h1,h2,h3{font-weight:800;line-height:1.1;letter-spacing:-.015em;margin:0}
+b{font-weight:800}
+/* Portada */
+.cover{break-after:page;display:grid;gap:7mm}
+.cover-top{background:var(--deep);color:#fff;border-radius:6mm;padding:10mm 11mm}
+.brand{display:flex;align-items:center;gap:10px;color:#bfe3cb;font-weight:600;margin-bottom:9mm}
+.brand svg{width:34px;height:34px}
+.cover h1{font-size:34pt;max-width:15ch}
+.cover-top p{font-size:13pt;color:#d5eadc;margin:5mm 0 0;max-width:46ch}
+.phones{display:flex;justify-content:center;align-items:flex-end;gap:7mm;padding-top:4mm}
+.phones .shot{width:41mm;border:2.2mm solid #0f1a14;border-radius:7mm;overflow:hidden;box-shadow:0 4mm 8mm #0002}
+.phones .shot:nth-child(2){width:47mm}
+.phones img{display:block;width:100%}
+.index{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3mm 8mm}
+.index div{border-left:2mm solid var(--c);padding:1.5mm 0 1.5mm 4mm}
+.index b{display:block;font-size:12pt}
+.index span{color:var(--soft);font-size:10pt}
+/* Partes y tareas */
+.part{break-before:page}
+.part-head{background:var(--c);color:#fff;border-radius:5mm;padding:5mm 8mm;margin-bottom:5mm}
+.part-head .role{font-size:10pt;font-weight:600;opacity:.9}
+.part-head h2{font-size:22pt;margin:1mm 0 2mm}
+.part-head p{margin:0;font-size:11pt;max-width:70ch}
+.task{break-inside:avoid;margin:0 0 5mm}
+.task h3{font-size:15pt;color:var(--c,var(--green));margin-bottom:1.5mm}
+.task .intro{margin:0 0 4mm;color:var(--soft);font-size:10.5pt}
+.figs{display:grid;gap:6mm}
+.figs.n1 .fig.phone{display:grid;grid-template-columns:58mm minmax(0,1fr);gap:7mm;align-items:start}
+.figs.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.figs.n3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.figs.n2 .fig.phone .shot{width:58mm;margin:0 auto}
+.figs.n3 .fig.phone .shot{width:45mm;margin:0 auto}
+.shot{position:relative;background:#fff}
+.fig.phone .shot{border:1.8mm solid #0f1a14;border-radius:6mm;overflow:hidden}
+.fig.wide .shot{border:1px solid var(--line);border-radius:3mm;overflow:hidden;box-shadow:0 1mm 3mm #0001}
+.shot img{display:block;width:100%;height:100%}
+.ring{position:absolute;border:2.4px solid var(--call);border-radius:6px;box-shadow:0 0 0 2px #fff}
+.num{position:absolute;transform:translate(-45%,-45%);width:22px;height:22px;border-radius:50%;background:var(--call);color:#fff;font:800 11pt/22px Figtree,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff}
+.steps{list-style:none;counter-reset:s;margin:3mm 0 0;padding:0}
+.figs.n1 .fig.phone .steps{margin-top:2mm}
+.steps li{counter-increment:s;position:relative;padding-left:30px;margin-bottom:2.2mm;font-size:10.5pt}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:21px;height:21px;border-radius:50%;background:var(--call);color:#fff;font:800 10pt/21px Figtree,sans-serif;text-align:center}
+.figs.n3 .steps li,.figs.n2 .steps li{font-size:10pt}
+.fig.wide .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2mm 6mm}
+.tip{margin:2mm 0 0;padding:2.5mm 3.5mm;background:#f1f7f3;border-radius:3mm;font-size:10pt}
+.figs.n1 .fig.phone .tip{margin-top:4mm}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7mm}
+.pair .task{margin:0}
+.pair .figs.n1 .fig.phone{display:block}
+.pair .figs.n1 .fig.phone .shot{width:62mm;margin:0 auto}
+.pair .fig.wide .steps{display:block}
+.scale{width:100%;border-collapse:collapse;font-size:10.5pt}
+.scale td,.scale th{border-bottom:1px solid var(--line);padding:2.4mm 3mm;text-align:left}
+.scale th{color:var(--soft);font-weight:600;font-size:9.5pt}
+.stars{color:#f59e0b;font-size:14pt;letter-spacing:1px;white-space:nowrap}
+.stars i{color:#d6dfda;font-style:normal}
+.faq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4mm 8mm;margin-top:3mm}
+.faq b{display:block;margin-bottom:1mm}
+.faq p{margin:0}
+.foot{margin:0;padding-top:3mm;border-top:1px solid var(--line);color:var(--soft);font-size:9pt}
+@media screen{body{background:#e9efeb;padding:20px 12px}.page{background:#fff;padding:16px 18px;border-radius:12px}}
+</style>
+</head>
+<body>
+<div class="page">
+
+<section class="cover">
+  <div class="cover-top">
+    <div class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="13" fill="#16A34A"/><path d="M0 34 C14 28 30 40 48 30 V35 A13 13 0 0 1 35 48 H13 A13 13 0 0 1 0 35 Z" fill="#86EFAC"/><circle cx="18" cy="16" r="5.2" fill="#fff"/><circle cx="31" cy="18.5" r="4.4" fill="#DCFCE7"/><path d="M8.5 34.5c0-6.4 4.3-10.6 9.5-10.6s9.5 4.2 9.5 10.6" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><path d="M23.5 35c.6-5.2 3.8-8.4 7.5-8.4 4.1 0 7.5 3.4 7.5 8.4" fill="none" stroke="#DCFCE7" stroke-width="3" stroke-linecap="round"/></svg>Agencia Simulada ALMA-Talent · CIFP Tony Gallardo</div>
+    <h1>Manual de uso de la app</h1>
+    <p>Cada página enseña una pantalla de verdad. Los <b style="color:#fdba74">círculos naranjas</b> marcan dónde tocar, y los pasos de al lado llevan el mismo número.</p>
+  </div>
+  <div class="phones">
+    <div class="shot"><img src="img/acc-roles.png" alt=""></div>
+    <div class="shot"><img src="img/w-expediente.png" alt=""></div>
+    <div class="shot"><img src="img/p-plan.png" alt=""></div>
+  </div>
+  <div class="index">
+    <div style="--c:#15803d"><b>1. Entrar en la app</b><span>Para todo el mundo, y qué hacer si algo no sale</span></div>
+    <div style="--c:#15803d"><b>2. Preparador/a laboral</b><span>Fichar, expediente, entrevista, derivaciones, plan, cuaderno y empresas</span></div>
+    <div style="--c:#1d4ed8"><b>3. Docente</b><span>Cuadro de mando, altas, binomios, validar y evaluar</span></div>
+    <div style="--c:#b45309"><b>4. Taller y persona usuaria</b><span>Sus vistas y la escala de autonomía</span></div>
+  </div>
+  <p class="foot">CFGS Integración Social · CIFP Tony Gallardo. Las capturas usan datos de ejemplo. Noviembre de 2026.</p>
+</section>
+
+
+  <section class="part" style="--c:#15803d">
+    <header class="part-head"><span class="role">Para todo el mundo</span><h2>Entrar en la app</h2><p>Dirección: <b>cifptonygallardo.sargo-kanyu.ts.net/Tony_Integracion</b>. Funciona en el móvil, la tablet y el ordenador. No hay usuarios ni contraseñas personales.</p></header>
+    
+  <section class="task ">
+    <h3>Entrar en tres toques</h3>
+    
+    <div class="figs n3">
+    <div class="fig phone ">
+      <div class="shot" style="aspect-ratio:0.4255"><img src="img/acc-gate.png" alt="">
+      <span class="ring" style="left:8.25%;top:51.97%;width:83.50%;height:5.05%"></span>
+      <span class="num" style="left:8.25%;top:51.97%">1</span>
+      <span class="ring" style="left:8.25%;top:58.51%;width:83.50%;height:4.68%"></span>
+      <span class="num" style="left:8.25%;top:58.51%">2</span></div>
+      <div class="txt"><ol class="steps"><li>Escribe la contraseña de la app. Te la da la docente.</li><li>Pulsa <b>Entrar</b>. En ese aparato no te la vuelve a pedir en unas dos semanas.</li></ol>
+      </div>
+    </div>
+    <div class="fig phone ">
+      <div class="shot" style="aspect-ratio:0.4255"><img src="img/acc-roles.png" alt="">
+      <span class="ring" style="left:9.50%;top:35.19%;width:81.00%;height:10.69%"></span>
+      <span class="num" style="left:9.50%;top:35.19%">1</span>
+      <span class="ring" style="left:9.50%;top:47.15%;width:81.00%;height:10.69%"></span>
+      <span class="num" style="left:9.50%;top:47.15%">2</span>
+      <span class="ring" style="left:9.50%;top:59.12%;width:81.00%;height:9.15%"></span>
+      <span class="num" style="left:9.50%;top:59.12%">3</span>
+      <span class="ring" style="left:9.50%;top:69.55%;width:81.00%;height:10.69%"></span>
+      <span class="num" style="left:9.50%;top:69.55%">4</span>
+      <span class="ring" style="left:9.50%;top:81.52%;width:81.00%;height:11.33%"></span>
+      <span class="num" style="left:9.50%;top:81.52%">5</span></div>
+      <div class="txt"><ol class="steps"><li><b>Preparador/a</b>: alumnado de 1.º, cada uno en su móvil.</li><li><b>Binomios</b>: si compartís una tablet.</li><li><b>Persona usuaria</b>: alumnado IFC+21 o CFGB.</li><li><b>Taller</b>: profesorado de taller.</li><li><b>Docente</b>: la profesora.</li></ol>
+      </div>
+    </div>
+    <div class="fig phone ">
+      <div class="shot" style="aspect-ratio:0.4255"><img src="img/acc-confirm.png" alt="">
+      <span class="ring" style="left:9.50%;top:34.84%;width:81.00%;height:12.07%"></span>
+      <span class="num" style="left:9.50%;top:34.84%">1</span>
+      <span class="ring" style="left:51.50%;top:51.17%;width:39.00%;height:6.38%"></span>
+      <span class="num" style="left:51.50%;top:51.17%">2</span>
+      <span class="ring" style="left:9.50%;top:51.17%;width:39.00%;height:6.38%"></span>
+      <span class="num" style="left:9.50%;top:51.17%">3</span></div>
+      <div class="txt"><ol class="steps"><li>Mira que sea tu nombre.</li><li>Si eres tú, pulsa <b>Entrar</b>.</li><li>Si no, pulsa <b>Salir</b> y elige otro nombre.</li></ol>
+      </div>
+    </div></div>
+  </section><section class="task"><h3>Si algo no sale</h3><div class="faq">
+    <div><b>No veo a ninguna persona usuaria</b><p>Aún no estás en un binomio. Pídeselo a la docente.</p></div>
+    <div><b>No puedo cambiar el plan</b><p>Está enviado o validado. La docente puede devolverlo.</p></div>
+    <div><b>Me vuelve a pedir la contraseña</b><p>Pasa en un aparato nuevo o al cabo de unas dos semanas.</p></div>
+    <div><b>No guarda nada</b><p>Mira si sale el aviso amarillo de «Sin conexión».</p></div>
+  </div></section>
+  </section>
+
+
+  <section class="part" style="--c:#15803d">
+    <header class="part-head"><span class="role">Si eres preparador o preparadora laboral</span><h2>Tu día a día en la agencia</h2><p>Trabajas en <b>binomio</b> (pareja) con una persona usuaria. Solo ves su expediente. Todo lo que guardas queda firmado con tu nombre.</p></header>
+    <div class="pair">
+  <section class="task ">
+    <h3>Fichar al llegar y al irte</h3>
+    
+    <div class="figs n1">
+    <div class="fig phone ">
+      <div class="shot" style="aspect-ratio:0.4255"><img src="img/w-inicio.png" alt="">
+      <span class="ring" style="left:3.50%;top:17.77%;width:93.00%;height:32.82%"></span>
+      <span class="num" style="left:3.50%;top:17.77%">1</span>
+      <span class="ring" style="left:51.25%;top:34.95%;width:40.50%;height:5.96%"></span>
+      <span class="num" style="left:51.25%;top:34.95%">2</span>
+      <span class="ring" style="left:20.00%;top:93.30%;width:20.00%;height:6.70%"></span>
+      <span class="num" style="left:20.00%;top:93.30%">3</span></div>
+      <div class="txt"><ol class="steps"><li>Aquí ves si estás en turno y cuánto llevas.</li><li>Al llegar, <b>Fichar entrada</b>. Al irte, <b>Fichar salida</b>.</li><li>Abajo está el menú. En <b>Personas</b> está tu persona usuaria.</li></ol>
+      </div>
+    </div></div>
+  </section>
+   
+  <section class="task ">
+    <h3>Abrir el expediente de tu persona</h3>
+    
+    <div class="figs n1">
+    <div class="fig phone ">
+      <div class="shot" style="aspect-ratio:0.4255"><img src="img/w-expediente.png" alt="">
+      <span class="ring" style="left:3.50%;top:37.32%;width:93.00%;height:4.57%"></span>
+      <span class="num" style="left:3.50%;top:37.32%">1</span>
+      <span class="ring" style="left:61.43%;top:15.90%;width:30.82%;height:3.83%"></span>
+      <span class="num" style="left:61.43%;top:15.90%">2</span>
+      <span class="ring" style="left:3.50%;top:85.96%;width:93.00%;height:5.96%"></span>
+      <span class="num" style="left:3.50%;top:85.96%">3</span></div>
+      <div class="txt"><ol class="steps"><li>Seis pestañas: Ficha, Entrevista, Plan, Derivaciones, Cuaderno y Binomio.</li><li><b>Editar ficha</b> para completar sus datos.</li><li>Botón rojo en una emergencia: dice qué hacer y a quién llamar.</li></ol>
+      </div>
+    </div></div>
+  </section></div><div class="pair">
+  <section class="task ">
+    <h3>Hacer la entrevista diagnóstica</h3>
+    <p class="intro">En las dos primeras sesiones. Pestaña <b>Entrevista</b> → <b>Empezar entrevista</b>.</p>
+    <div class="figs n1">
+    <div class="fig phone ">
+      <div class="shot" style="aspect-ratio:0.4255"><img src="img/w-entrevista.png" alt="">
+      <span class="ring" style="left:11.00%;top:12.75%;width:78.00%;height:4.57%"></span>
+      <span class="num" style="left:11.00%;top:12.75%">1</span>
+      <span class="ring" style="left:11.00%;top:17.96%;width:78.00%;height:7.62%"></span>
+      <span class="num" style="left:11.00%;top:17.96%">2</span></div>
+      <div class="txt"><ol class="steps"><li>Puntúa cada competencia: 1 es baja y 4 es alta.</li><li>Explica en una frase por qué.</li></ol>
+      <p class="tip">Al final: <b>Guardar borrador</b> si seguís otro día, o <b>Marcar como completa</b>.</p></div>
+    </div></div>
+  </section>
+   
+  <section class="task ">
+    <h3>Derivar a un servicio externo</h3>
+    <p class="intro">Pestaña <b>Derivaciones</b> del expediente.</p>
+    <div class="figs n1">
+    <div class="fig phone ">
+      <div class="shot" style="aspect-ratio:0.4255"><img src="img/w-derivacion.png" alt="">
+      <span class="ring" style="left:51.74%;top:48.17%;width:40.51%;height:3.83%"></span>
+      <span class="num" style="left:51.74%;top:48.17%">1</span>
+      <span class="ring" style="left:7.75%;top:62.86%;width:84.50%;height:22.37%"></span>
+      <span class="num" style="left:7.75%;top:62.86%">2</span></div>
+      <div class="txt"><ol class="steps"><li><b>Nueva derivación</b> si necesita Servicios Sociales, Salud Mental, Servicio Canario de Empleo, ADEPSI…</li><li>Cada derivación con su centro, motivo y fecha de revisión. Ese día la docente recibe un aviso.</li></ol>
+      </div>
+    </div></div>
+  </section></div>
+  <section class="task ">
+    <h3>Firmar el plan (IPI) y enviarlo</h3>
+    <p class="intro">Pestaña <b>Plan (IPI)</b> → <b>Crear plan</b>. Rellena la fecha de inicio y la próxima cita, y revisa las 5 fases (ya vienen escritas de ejemplo).</p>
+    <div class="figs n2">
+    <div class="fig phone ">
+      <div class="shot" style="aspect-ratio:0.4255"><img src="img/w-ipi-firma.png" alt="">
+      <span class="ring" style="left:7.75%;top:8.55%;width:84.50%;height:19.15%"></span>
+      <span class="num" style="left:7.75%;top:8.55%">1</span>
+      <span class="ring" style="left:7.75%;top:34.88%;width:84.50%;height:19.15%"></span>
+      <span class="num" style="left:7.75%;top:34.88%">2</span>
+      <span class="ring" style="left:69.33%;top:27.70%;width:22.92%;height:3.83%"></span>
+      <span class="num" style="left:69.33%;top:27.70%">3</span></div>
+      <div class="txt"><ol class="steps"><li>La persona usuaria firma aquí con el dedo.</li><li>Tú firmas aquí.</li><li>Si sale mal, <b>Borrar</b> y repetir.</li></ol>
+      <p class="tip">Después pulsa <b>Guardar plan</b>, al final.</p></div>
+    </div>
+    <div class="fig phone ">
+      <div class="shot" style="aspect-ratio:0.4255"><img src="img/w-ipi-enviar.png" alt="">
+      <span class="ring" style="left:7.75%;top:25.17%;width:34.30%;height:4.68%"></span>
+      <span class="num" style="left:7.75%;top:25.17%">1</span>
+      <span class="ring" style="left:44.05%;top:25.17%;width:41.74%;height:4.68%"></span>
+      <span class="num" style="left:44.05%;top:25.17%">2</span>
+      <span class="ring" style="left:7.75%;top:30.71%;width:40.78%;height:4.68%"></span>
+      <span class="num" style="left:7.75%;top:30.71%">3</span></div>
+      <div class="txt"><ol class="steps"><li>Mientras sea borrador puedes cambiarlo.</li><li>Cuando esté firmado, <b>Enviar a validar</b>. Lo revisa la docente.</li><li><b>Descargar PDF</b> para imprimirlo.</li></ol>
+      </div>
+    </div></div>
+  </section>
+  <section class="task ">
+    <h3>Apuntar una sesión del taller (cuaderno de campo)</h3>
+    <p class="intro">Cada jueves. Menú <b>Cuaderno</b> → <b>Nuevo registro</b>.</p>
+    <div class="figs n3">
+    <div class="fig phone ">
+      <div class="shot" style="aspect-ratio:0.4255"><img src="img/w-cuaderno-1.png" alt="">
+      <span class="ring" style="left:7.75%;top:6.81%;width:41.00%;height:11.32%"></span>
+      <span class="num" style="left:7.75%;top:6.81%">1</span>
+      <span class="ring" style="left:7.75%;top:66.62%;width:84.50%;height:4.89%"></span>
+      <span class="num" style="left:7.75%;top:66.62%">2</span>
+      <span class="ring" style="left:7.75%;top:76.09%;width:84.50%;height:29.68%"></span>
+      <span class="num" style="left:7.75%;top:76.09%">3</span></div>
+      <div class="txt"><ol class="steps"><li>Elige <b>Sesión de taller</b>.</li><li>El taller ya sale puesto.</li><li>Marca cada indicador: <b>Sí</b>, <b>A medias</b> o <b>No</b>.</li></ol>
+      </div>
+    </div>
+    <div class="fig phone ">
+      <div class="shot" style="aspect-ratio:0.4255"><img src="img/w-cuaderno-2.png" alt="">
+      <span class="ring" style="left:7.75%;top:6.84%;width:84.50%;height:21.46%"></span>
+      <span class="num" style="left:7.75%;top:6.84%">1</span>
+      <span class="ring" style="left:7.75%;top:32.87%;width:84.50%;height:26.81%"></span>
+      <span class="num" style="left:7.75%;top:32.87%">2</span></div>
+      <div class="txt"><ol class="steps"><li>Su autonomía de hoy, del 1 al 4. La escala está en la última página.</li><li>Los apoyos que usaste.</li></ol>
+      </div>
+    </div>
+    <div class="fig phone ">
+      <div class="shot" style="aspect-ratio:0.4255"><img src="img/w-cuaderno-3.png" alt="">
+      <span class="ring" style="left:7.75%;top:5.00%;width:84.50%;height:26.08%"></span>
+      <span class="num" style="left:7.75%;top:5.00%">1</span>
+      <span class="ring" style="left:35.89%;top:84.43%;width:60.61%;height:5.74%"></span>
+      <span class="num" style="left:35.89%;top:84.43%">2</span></div>
+      <div class="txt"><ol class="steps"><li>Cuenta qué hizo, qué apoyo le diste y cómo respondió.</li><li>Pulsa <b>Guardar en el cuaderno</b>.</li></ol>
+      </div>
+    </div></div>
+  </section>
+  <section class="task ">
+    <h3>Buscar empresas y apuntar cada contacto</h3>
+    <p class="intro">Menú <b>Empresas</b>.</p>
+    <div class="figs n2">
+    <div class="fig phone ">
+      <div class="shot" style="aspect-ratio:0.4255"><img src="img/w-empresas.png" alt="">
+      <span class="ring" style="left:3.50%;top:39.05%;width:42.38%;height:4.68%"></span>
+      <span class="num" style="left:3.50%;top:39.05%">1</span>
+      <span class="ring" style="left:3.50%;top:45.44%;width:93.00%;height:12.87%"></span>
+      <span class="num" style="left:3.50%;top:45.44%">2</span>
+      <span class="ring" style="left:3.50%;top:59.80%;width:93.00%;height:16.89%"></span>
+      <span class="num" style="left:3.50%;top:59.80%">3</span></div>
+      <div class="txt"><ol class="steps"><li><b>Nueva empresa</b> para apuntar una empresa.</li><li>Filtra por estado: en espera, contactada, colabora…</li><li>Toca una empresa para ver su ficha.</li></ol>
+      </div>
+    </div>
+    <div class="fig phone ">
+      <div class="shot" style="aspect-ratio:0.4255"><img src="img/w-bitacora.png" alt="">
+      <span class="ring" style="left:3.50%;top:10.16%;width:93.00%;height:4.57%"></span>
+      <span class="num" style="left:3.50%;top:10.16%">1</span>
+      <span class="ring" style="left:7.75%;top:44.21%;width:84.50%;height:12.77%"></span>
+      <span class="num" style="left:7.75%;top:44.21%">2</span>
+      <span class="ring" style="left:7.75%;top:78.89%;width:84.50%;height:5.11%"></span>
+      <span class="num" style="left:7.75%;top:78.89%">3</span>
+      <span class="ring" style="left:7.75%;top:85.70%;width:84.50%;height:4.68%"></span>
+      <span class="num" style="left:7.75%;top:85.70%">4</span></div>
+      <div class="txt"><ol class="steps"><li>En <b>Puesto</b>, <b>Tareas</b> y <b>Ambiente</b> describes el puesto de trabajo.</li><li>En <b>Bitácora</b>, resume cada visita o llamada.</li><li>Fecha para volver a llamar: la docente verá el aviso.</li><li>Pulsa <b>Añadir a la bitácora</b>.</li></ol>
+      </div>
+    </div></div>
+  </section>
+  </section>
+
+
+  <section class="part" style="--c:#1d4ed8">
+    <header class="part-head"><span class="role">Si eres la docente</span><h2>Organizar, revisar y evaluar</h2><p>Desde el ordenador o la tablet. En el menú de la izquierda tienes todo; en el móvil, en <b>Más</b>.</p></header>
+    
+  <section class="task ">
+    <h3>Ver cómo va todo: el cuadro de mando</h3>
+    
+    <div class="figs n1">
+    <div class="fig wide ">
+      <div class="shot" style="aspect-ratio:2.2258"><img src="img/a-panel.png" alt="">
+      <span class="ring" style="left:1.02%;top:2.27%;width:97.96%;height:32.32%"></span>
+      <span class="num" style="left:1.02%;top:2.27%">1</span>
+      <span class="ring" style="left:2.76%;top:49.35%;width:39.43%;height:11.13%"></span>
+      <span class="num" style="left:2.76%;top:49.35%">2</span>
+      <span class="ring" style="left:47.09%;top:49.58%;width:50.16%;height:11.13%"></span>
+      <span class="num" style="left:47.09%;top:49.58%">3</span></div>
+      <div class="txt"><ol class="steps"><li>Cifras clave: planes validados, planes por revisar y empresas.</li><li>Avisos pendientes. Toca uno para ir directo.</li><li>Cómo va el plan de cada persona usuaria.</li></ol>
+      </div>
+    </div></div>
+  </section>
+  <section class="task ">
+    <h3>Validar un plan (IPI)</h3>
+    <p class="intro">Cuando un binomio envía un plan, aparece en los avisos. Ábrelo en la pestaña <b>Plan (IPI)</b>.</p>
+    <div class="figs n1">
+    <div class="fig wide ">
+      <div class="shot" style="aspect-ratio:3.4198"><img src="img/a-ipi.png" alt="">
+      <span class="ring" style="left:20.40%;top:71.23%;width:13.11%;height:17.83%"></span>
+      <span class="num" style="left:20.40%;top:71.23%">1</span>
+      <span class="ring" style="left:34.46%;top:71.23%;width:14.71%;height:17.83%"></span>
+      <span class="num" style="left:34.46%;top:71.23%">2</span>
+      <span class="ring" style="left:77.48%;top:71.23%;width:19.33%;height:17.83%"></span>
+      <span class="num" style="left:77.48%;top:71.23%">3</span></div>
+      <div class="txt"><ol class="steps"><li>Si está bien, <b>Validar</b>.</li><li>Si hay que cambiar algo, <b>Devolver</b> y escribe qué.</li><li><b>Descargar PDF</b> para el expediente.</li></ol>
+      </div>
+    </div></div>
+  </section>
+  <section class="task ">
+    <h3>Dar de alta a una persona usuaria</h3>
+    <p class="intro">Menú <b>Personas usuarias</b> → <b>Alta de persona usuaria</b>.</p>
+    <div class="figs n1">
+    <div class="fig wide ">
+      <div class="shot" style="aspect-ratio:2.3507"><img src="img/a-alta.png" alt="">
+      <span class="ring" style="left:1.34%;top:25.43%;width:47.58%;height:14.53%"></span>
+      <span class="num" style="left:1.34%;top:25.43%">1</span>
+      <span class="ring" style="left:1.34%;top:53.55%;width:47.58%;height:14.53%"></span>
+      <span class="num" style="left:1.34%;top:53.55%">2</span>
+      <span class="ring" style="left:51.08%;top:53.55%;width:47.58%;height:14.53%"></span>
+      <span class="num" style="left:51.08%;top:53.55%">3</span></div>
+      <div class="txt"><ol class="steps"><li>Nombre de uso (por ejemplo, nombre e inicial).</li><li>Programa: IFC+21 o CFGB.</li><li>Su taller.</li></ol>
+      <p class="tip">Abajo, <b>Guardar ficha</b>. El resto de la ficha lo completa el binomio.</p></div>
+    </div></div>
+  </section><div class="pair">
+  <section class="task ">
+    <h3>Formar un binomio</h3>
+    <p class="intro">Menú <b>Binomios</b> → <b>Nuevo binomio</b>.</p>
+    <div class="figs n1">
+    <div class="fig wide ">
+      <div class="shot" style="aspect-ratio:1.0959"><img src="img/a-binomio.png" alt="">
+      <span class="ring" style="left:3.33%;top:16.44%;width:45.83%;height:6.00%"></span>
+      <span class="num" style="left:3.33%;top:16.44%">1</span>
+      <span class="ring" style="left:50.83%;top:16.44%;width:45.83%;height:6.00%"></span>
+      <span class="num" style="left:50.83%;top:16.44%">2</span>
+      <span class="ring" style="left:3.33%;top:44.88%;width:93.33%;height:39.14%"></span>
+      <span class="num" style="left:3.33%;top:44.88%">3</span>
+      <span class="ring" style="left:75.26%;top:91.39%;width:21.41%;height:5.74%"></span>
+      <span class="num" style="left:75.26%;top:91.39%">4</span></div>
+      <div class="txt"><ol class="steps"><li>Nombre del binomio.</li><li>La persona usuaria.</li><li>Marca a las dos preparadoras.</li><li><b>Guardar binomio</b>.</li></ol>
+      </div>
+    </div></div>
+  </section>
+   
+  <section class="task ">
+    <h3>Crear cuentas de taller o de persona usuaria</h3>
+    <p class="intro">Menú <b>Cuentas y roles</b> → <b>Nueva cuenta</b>.</p>
+    <div class="figs n1">
+    <div class="fig wide ">
+      <div class="shot" style="aspect-ratio:1.2275"><img src="img/a-cuenta.png" alt="">
+      <span class="ring" style="left:51.21%;top:26.67%;width:43.97%;height:9.74%"></span>
+      <span class="num" style="left:51.21%;top:26.67%">1</span>
+      <span class="ring" style="left:4.83%;top:45.50%;width:90.34%;height:9.74%"></span>
+      <span class="num" style="left:4.83%;top:45.50%">2</span>
+      <span class="ring" style="left:69.31%;top:86.03%;width:25.86%;height:9.31%"></span>
+      <span class="num" style="left:69.31%;top:86.03%">3</span></div>
+      <div class="txt"><ol class="steps"><li>Rol: <b>Apoyo natural / Docente de taller</b> o <b>Persona usuaria</b>.</li><li>Su taller (o, si es persona usuaria, su ficha).</li><li><b>Crear cuenta</b>.</li></ol>
+      </div>
+    </div></div>
+  </section></div>
+  <section class="task ">
+    <h3>Evaluar el cuaderno de campo</h3>
+    <p class="intro">Menú <b>Evaluación del cuaderno</b> → <b>Evaluar</b> en cada registro.</p>
+    <div class="figs n1">
+    <div class="fig wide ">
+      <div class="shot" style="aspect-ratio:0.9633"><img src="img/a-rubrica.png" alt="">
+      <span class="ring" style="left:3.33%;top:14.79%;width:93.33%;height:8.97%"></span>
+      <span class="num" style="left:3.33%;top:14.79%">1</span>
+      <span class="ring" style="left:3.33%;top:74.60%;width:93.33%;height:10.72%"></span>
+      <span class="num" style="left:3.33%;top:74.60%">2</span>
+      <span class="ring" style="left:73.41%;top:92.43%;width:23.26%;height:5.05%"></span>
+      <span class="num" style="left:73.41%;top:92.43%">3</span></div>
+      <div class="txt"><ol class="steps"><li>Elige un nivel en cada uno de los cuatro criterios.</li><li>La nota sale sola.</li><li><b>Guardar evaluación</b>, o <b>Guardar y siguiente</b> para seguir.</li></ol>
+      </div>
+    </div></div>
+  </section>
+  </section>
+
+
+  <section class="part" style="--c:#b45309">
+    <header class="part-head"><span class="role">Si eres profesorado de taller o persona usuaria</span><h2>Las vistas más sencillas</h2><p>El profesorado de taller ve solo a las personas usuarias de su taller. La persona usuaria ve su plan en Lectura Fácil.</p></header>
+    
+  <section class="task ">
+    <h3>Profesorado de taller (apoyo natural)</h3>
+    <p class="intro">Entra por <b>Taller · Apoyo natural</b> y toca a la persona.</p>
+    <div class="figs n2">
+    <div class="fig phone ">
+      <div class="shot" style="aspect-ratio:0.4255"><img src="img/s-persona.png" alt="">
+      <span class="ring" style="left:7.75%;top:32.42%;width:84.50%;height:10.66%"></span>
+      <span class="num" style="left:7.75%;top:32.42%">1</span>
+      <span class="ring" style="left:3.50%;top:85.96%;width:93.00%;height:5.96%"></span>
+      <span class="num" style="left:3.50%;top:85.96%">2</span></div>
+      <div class="txt"><ol class="steps"><li>Lo que necesita para trabajar en tu taller.</li><li>Botón de emergencia.</li></ol>
+      </div>
+    </div>
+    <div class="fig phone ">
+      <div class="shot" style="aspect-ratio:0.4255"><img src="img/s-feedback.png" alt="">
+      <span class="ring" style="left:7.75%;top:11.41%;width:84.50%;height:4.89%"></span>
+      <span class="num" style="left:7.75%;top:11.41%">1</span>
+      <span class="ring" style="left:7.75%;top:20.88%;width:84.50%;height:12.77%"></span>
+      <span class="num" style="left:7.75%;top:20.88%">2</span>
+      <span class="ring" style="left:49.42%;top:35.35%;width:42.83%;height:4.68%"></span>
+      <span class="num" style="left:49.42%;top:35.35%">3</span></div>
+      <div class="txt"><ol class="steps"><li>Elige la sesión (o deja «Valoración general»).</li><li>Escribe tu valoración técnica.</li><li><b>Enviar feedback</b>. Lo ven el binomio y la docente.</li></ol>
+      </div>
+    </div></div>
+  </section><section class="task"><h3>Escala de autonomía del cuaderno</h3>
+    <table class="scale"><thead><tr><th>Nivel</th><th>Qué significa</th><th>Lo que ve la persona usuaria</th></tr></thead><tbody>
+      <tr><td class="stars">★<i>★★★</i></td><td><b>1</b> · En desarrollo: necesita apoyo total</td><td>Necesito ayuda</td></tr>
+      <tr><td class="stars">★★<i>★★</i></td><td><b>2</b> · Apoyo puntual</td><td>Necesito un poco de ayuda</td></tr>
+      <tr><td class="stars">★★★<i>★</i></td><td><b>3</b> · Autónomo/a con supervisión</td><td>Lo hago casi solo/a</td></tr>
+      <tr><td class="stars">★★★★</td><td><b>4</b> · Plenamente autónomo/a</td><td>¡Lo hago solo/a!</td></tr>
+    </tbody></table></section>
+  <section class="task ">
+    <h3>Persona usuaria (Lectura Fácil)</h3>
+    <p class="intro">Entra por <b>Persona usuaria</b>. Letra grande y frases cortas.</p>
+    <div class="figs n2">
+    <div class="fig phone ">
+      <div class="shot" style="aspect-ratio:0.4000"><img src="img/p-plan.png" alt="">
+      <span class="ring" style="left:8.75%;top:26.90%;width:82.50%;height:8.90%"></span>
+      <span class="num" style="left:8.75%;top:26.90%">1</span>
+      <span class="ring" style="left:8.75%;top:45.80%;width:82.50%;height:3.60%"></span>
+      <span class="num" style="left:8.75%;top:45.80%">2</span>
+      <span class="ring" style="left:8.75%;top:59.40%;width:82.50%;height:45.00%"></span>
+      <span class="num" style="left:8.75%;top:59.40%">3</span></div>
+      <div class="txt"><ol class="steps"><li>Quién le ayuda.</li><li>Su próxima cita.</li><li>Sus objetivos y cómo van.</li></ol>
+      </div>
+    </div>
+    <div class="fig phone ">
+      <div class="shot" style="aspect-ratio:0.4000"><img src="img/p-logros.png" alt="">
+      <span class="ring" style="left:8.75%;top:70.30%;width:82.50%;height:18.40%"></span>
+      <span class="num" style="left:8.75%;top:70.30%">1</span>
+      <span class="ring" style="left:20.00%;top:93.70%;width:20.00%;height:6.30%"></span>
+      <span class="num" style="left:20.00%;top:93.70%">2</span></div>
+      <div class="txt"><ol class="steps"><li>Sus logros en el taller, con estrellas.</li><li>En <b>Ajustes</b>: alto contraste y Salir.</li></ol>
+      </div>
+    </div></div>
+  </section>
+  </section>
+
+</div>
+</body>
+</html>

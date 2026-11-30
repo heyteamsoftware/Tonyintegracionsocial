@@ -210,7 +210,7 @@ async function home(ctx) {
   const $ = (s) => ctx.el.querySelector(s);
 
   const paint = (d) => {
-    $('[data-role]').textContent = [u.position || 'Trabajadora', ...d.teams.map((t) => t.name)].join(' · ');
+    $('[data-role]').textContent = [u.position || 'Preparador/a laboral', ...d.teams.map((t) => t.name)].join(' · ');
 
     const a = d.announcement;
     const annEl = $('[data-announcement]');
@@ -596,7 +596,7 @@ async function diaryForm(ctx) {
       <p class="form-error" hidden></p>
       <div class="row" style="justify-content:flex-end">
         <a class="btn btn-secondary" href="#/diario">Cancelar</a>
-        <button type="submit" class="btn btn-primary btn-lg">${icon('check')} ${existing ? 'Guardar cambios' : 'Registrar intervención'}</button>
+        <button type="submit" class="btn btn-primary btn-lg">${icon('check')} ${existing ? 'Guardar cambios' : 'Guardar en el cuaderno'}</button>
       </div>
     </form>`;
 
@@ -826,7 +826,7 @@ async function more(ctx) {
       ${avatar(u.name, u.color, 'xl')}
       <div>
         <h2>${esc(u.name)}</h2>
-        <p class="sub">${esc(u.position || 'Trabajadora')}</p>
+        <p class="sub">${esc(u.position || 'Preparador/a laboral')}</p>
         ${u.employee_code ? `<p class="small muted">Nº ${esc(u.employee_code)}</p>` : ''}
       </div>
     </section>

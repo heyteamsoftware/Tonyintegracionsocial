@@ -1,7 +1,7 @@
 // Service worker: la interfaz funciona como app instalada y abre sin conexión.
 // Los datos (api/) SIEMPRE van a la red: fichajes y registros deben ser reales.
 // Al publicar cambios en assets/, sube VERSION para que los móviles se actualicen.
-const VERSION = 'is-2026.11.30-1';
+const VERSION = 'is-2026.11.30-2';
 
 const SHELL = [
   './',
