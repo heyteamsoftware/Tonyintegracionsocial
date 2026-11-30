@@ -1,6 +1,7 @@
 # Credenciales del servidor: nunca al repositorio
 api/config.php
 CREDENCIALES-NO-SUBIR.txt
+Instrucciones-ALMA-Talent.docx
 
 # Datos generados en el servidor (sesiones, imágenes del diario, bloqueo del instalador)
 api/storage/*
