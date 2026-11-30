@@ -579,7 +579,17 @@ function send_file(string $path): void
 // Enrutado
 // ---------------------------------------------------------------------------
 
-const CSRF_EXEMPT = ['auth.enter', 'auth.logout', 'visits.ping'];
+const CSRF_EXEMPT = ['auth.enter', 'auth.logout', 'visits.ping', 'auth.gate'];
+const GATE_EXEMPT = ['auth.me', 'auth.gate', 'visits.ping'];
+const GATE_LOCKED_MSG = 'Acceso restringido. Introduce la contraseña de la aplicación.';
+
+function app_gate_open(): bool
+{
+    if ((string)config('app_password_hash') === '') {
+        return true;
+    }
+    return !empty($_SESSION['gate']);
+}
 
 function dispatch(string $route)
 {

@@ -1,6 +1,6 @@
 // Arranque, sesión, estructura (barra lateral / pestañas) y enrutado por hash.
 import { get, post, session, onUnauthorized } from './api.js?v=2';
-import { $, $$, esc, icon, avatar, avatarStack, toast, modal, LOGO, skeleton, emptyState } from './ui.js?v=2';
+import { $, $$, esc, icon, avatar, avatarStack, toast, modal, busy, LOGO, skeleton, emptyState } from './ui.js?v=2';
 import { renderLogin } from './views/login.js?v=2';
 import { workerRoutes, workerNav } from './views/worker.js?v=2';
 import { adminRoutes, adminNav } from './views/admin.js?v=2';
@@ -338,6 +338,36 @@ function registerServiceWorker() {
   });
 }
 
+function showGate() {
+  root.innerHTML = `
+    <div class="boot">
+      <form class="card gate-card" data-gate>
+        <div class="gate-icon">${icon('lock')}</div>
+        <h2>Acceso restringido</h2>
+        <p class="small muted">Introduce la contraseña de la aplicación para continuar.</p>
+        <input class="input" type="password" name="password" autocomplete="current-password" aria-label="Contraseña" required autofocus>
+        <p class="form-error" data-gate-error hidden></p>
+        <button type="submit" class="btn btn-primary btn-block" data-gate-submit>${icon('check')} Entrar</button>
+      </form>
+    </div>`;
+  const form = root.querySelector('[data-gate]');
+  const input = form.querySelector('input');
+  const error = form.querySelector('[data-gate-error]');
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    busy(form.querySelector('[data-gate-submit]'), async () => {
+      try {
+        await post('auth.gate', { password: input.value });
+        location.reload();
+      } catch (err) {
+        error.textContent = err.message;
+        error.hidden = false;
+        input.select();
+      }
+    });
+  });
+}
+
 const VISIT_KEY = 'is-visitor';
 let visitCount = null;
 
@@ -379,6 +409,11 @@ async function boot() {
 
   try {
     const me = await get('auth.me');
+    if (me.gate) {
+      clearTimeout(slowNotice);
+      showGate();
+      return;
+    }
     session.user = me.user;
     session.csrf = me.csrf;
   } catch (e) {

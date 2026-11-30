@@ -125,6 +125,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
    -------------------------------------------------------------------------- */
 .boot { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
 .boot .brand-mark { width: 64px; height: 64px; animation: pulse 1.4s ease-in-out infinite; }
+.gate-card { width: min(420px, calc(100vw - 32px)); margin: 16px; display: grid; gap: 14px; text-align: center; }
+.gate-card h2 { font-size: 20px; }
+.gate-icon { display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto; border-radius: 16px; background: var(--brand-50); color: var(--brand-600); }
+.gate-icon .icon { width: 26px; height: 26px; }
+.gate-card .input { text-align: center; font-size: 17px; }
 
 @keyframes pulse { 50% { transform: scale(.94); opacity: .7; } }
 @keyframes spin { to { transform: rotate(360deg); } }

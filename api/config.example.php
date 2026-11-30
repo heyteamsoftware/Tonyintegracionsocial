@@ -20,4 +20,6 @@ return [
     'upload_max_mb' => 6,
     // true solo mientras depuras: muestra los errores reales en la API.
     'debug'         => false,
+    // Contraseña para entrar a la app, guardada como hash (password_hash). Vacío = sin contraseña.
+    'app_password_hash' => '',
 ];

@@ -11,7 +11,11 @@ header('X-Content-Type-Options: nosniff');
 try {
     date_default_timezone_set((string)(config('timezone') ?: 'Europe/Madrid'));
     start_session();
-    $data = dispatch((string)($_GET['r'] ?? ''));
+    $route = (string)($_GET['r'] ?? '');
+    if (!in_array($route, GATE_EXEMPT, true) && !app_gate_open()) {
+        throw new ApiError(GATE_LOCKED_MSG, 403);
+    }
+    $data = dispatch($route);
     echo json_encode(['ok' => true, 'data' => $data], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
 } catch (ApiError $e) {
     http_response_code($e->status);

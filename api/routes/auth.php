@@ -6,8 +6,26 @@ if (!defined('APP')) {
 
 function route_auth_me(): array
 {
-    $u = current_user();
-    return ['user' => $u, 'csrf' => $u ? csrf_token() : null, 'server_ts' => time()];
+    $locked = !app_gate_open();
+    $u = $locked ? null : current_user();
+    return ['user' => $u, 'csrf' => $u ? csrf_token() : null, 'gate' => $locked, 'server_ts' => time()];
+}
+
+/** Contraseña general de la aplicación (antes de cualquier acceso de personal). */
+function route_auth_gate(): array
+{
+    require_post();
+    $hash = (string)config('app_password_hash');
+    if ($hash === '') {
+        return ['open' => true];
+    }
+    usleep(700000);
+    if (!password_verify(in_str('password', 100), $hash)) {
+        throw new ApiError('Contraseña incorrecta.', 403);
+    }
+    session_regenerate_id(true);
+    $_SESSION['gate'] = 1;
+    return ['open' => true];
 }
 
 /**
