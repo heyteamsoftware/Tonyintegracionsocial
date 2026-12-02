@@ -1,6 +1,6 @@
 // Pantalla de acceso (tras la contraseña general de la app): Docente, Binomios
 // (tablet compartida), Preparador/a, Persona usuaria y Taller. Cada cuenta se
-// elige por su nombre y se confirma con «¿Eres…?».
+// elige por su nombre y se confirma con su código personal de 4 cifras.
 import { get, post } from '../api.js?v=3';
 import { esc, icon, avatar, LOGO, toast, WORKSHOPS } from '../ui.js?v=3';
 
@@ -236,34 +236,66 @@ export function renderLogin(root, { onLogin }) {
     render();
   }
 
+  let pin = '';
+  let pinKeys = null;
+
+  function stopPinKeys() {
+    if (pinKeys) document.removeEventListener('keydown', pinKeys);
+    pinKeys = null;
+  }
+
   function renderConfirm() {
     busy = false;
+    pin = '';
     panel.innerHTML = `
       ${backButton(flow === 'group-add' ? 'Cambiar de usuario' : 'Elegir otro nombre')}
       <div class="confirm-person">
         ${avatar(target.name, target.color, 'xl')}
         <h2>¿Eres ${esc(target.name)}?</h2>
+        <p class="muted">Escribe tu código de 4 cifras</p>
       </div>
+      <div class="pin-dots" data-dots aria-live="polite">${'<span></span>'.repeat(4)}</div>
       <p class="form-error" data-confirm-error hidden></p>
-      <div class="confirm-actions">
-        <button type="button" class="btn btn-secondary btn-lg" data-no>${icon('x')} Salir</button>
-        <button type="button" class="btn btn-primary btn-lg" data-yes>${icon('check')} Entrar</button>
-      </div>`;
+      <div class="pin-pad" data-pad>
+        ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-d="${n}">${n}</button>`).join('')}
+        <button type="button" class="pin-aux" data-no aria-label="Salir: no soy yo">${icon('x')}<span>Salir</span></button>
+        <button type="button" data-d="0">0</button>
+        <button type="button" class="pin-aux" data-del aria-label="Borrar">${icon('left')}<span>Borrar</span></button>
+      </div>
+      <p class="small muted" style="text-align:center;margin-top:12px">¿No tienes código o lo has olvidado? Pídeselo a la docente.</p>`;
 
-    panel.querySelector('[data-back]').addEventListener('click', back);
-    panel.querySelector('[data-no]').addEventListener('click', back);
-    panel.querySelector('[data-yes]').addEventListener('click', confirmEnter);
+    const dots = panel.querySelector('[data-dots]');
+    const paint = () => [...dots.children].forEach((d, i) => d.classList.toggle('on', i < pin.length));
+    const press = (d) => {
+      if (busy || pin.length >= 4) return;
+      pin += d;
+      paint();
+      if (pin.length === 4) confirmEnter();
+    };
+    const del = () => { if (!busy) { pin = pin.slice(0, -1); paint(); } };
+    const leave = () => { stopPinKeys(); back(); };
+    panel.querySelector('[data-back]').addEventListener('click', leave);
+    panel.querySelector('[data-no]').addEventListener('click', leave);
+    panel.querySelector('[data-del]').addEventListener('click', del);
+    panel.querySelectorAll('[data-d]').forEach((b) => b.addEventListener('click', () => press(b.dataset.d)));
+    stopPinKeys();
+    pinKeys = (e) => {
+      if (/^[0-9]$/.test(e.key)) press(e.key);
+      else if (e.key === 'Backspace') del();
+    };
+    document.addEventListener('keydown', pinKeys);
   }
 
   async function confirmEnter() {
     if (busy) return;
     busy = true;
-    const yesBtn = panel.querySelector('[data-yes]');
-    yesBtn?.classList.add('is-busy');
+    const pad = panel.querySelector('[data-pad]');
+    pad?.classList.add('is-busy');
     const errEl = panel.querySelector('[data-confirm-error]');
     if (errEl) errEl.hidden = true;
     try {
-      const data = await post('auth.enter', { user_id: target.id, mode: flow === 'group-add' ? 'join' : '' });
+      const data = await post('auth.enter', { user_id: target.id, pin, mode: flow === 'group-add' ? 'join' : '' });
+      stopPinKeys();
       if (flow === 'group') {
         groupLoginData = data;
         groupUsers = [{ id: target.id, name: target.name, color: target.color }];
@@ -279,7 +311,15 @@ export function renderLogin(root, { onLogin }) {
       }
     } catch (e) {
       busy = false;
-      yesBtn?.classList.remove('is-busy');
+      pin = '';
+      pad?.classList.remove('is-busy');
+      const dots = panel.querySelector('[data-dots]');
+      if (dots) {
+        [...dots.children].forEach((d) => d.classList.remove('on'));
+        dots.classList.remove('shake');
+        void dots.offsetWidth;
+        dots.classList.add('shake');
+      }
       if (errEl) { errEl.textContent = e.message; errEl.hidden = false; }
       else toast(e.message, 'error');
     }

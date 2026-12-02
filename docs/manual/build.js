@@ -144,15 +144,16 @@ b{font-weight:800}
   <p class="foot">CFGS Integración Social · CIFP Tony Gallardo. Las capturas usan datos de ejemplo. Noviembre de 2026.</p>
 </section>
 
-${part('Para todo el mundo', '#15803d', 'Entrar en la app', 'Dirección: **cifptonygallardo.sargo-kanyu.ts.net/Tony_Integracion**. Funciona en el móvil, la tablet y el ordenador. No hay usuarios ni contraseñas personales.', [
-  task('Entrar en tres toques', '', [
+${part('Para todo el mundo', '#15803d', 'Entrar en la app', 'Dirección: **cifptonygallardo.sargo-kanyu.ts.net/Tony_Integracion**. Funciona en el móvil, la tablet y el ordenador. Cada persona tiene su **código secreto de 4 cifras**. Te lo da la docente: no se lo digas a nadie.', [
+  task('Entrar en cuatro pasos', '', [
     figure('acc-gate', ['Escribe la contraseña de la app. Te la da la docente.', 'Pulsa **Entrar**. En ese aparato no te la vuelve a pedir en unas dos semanas.']),
     figure('acc-roles', ['**Preparador/a**: alumnado de 1.º, cada uno en su móvil.', '**Binomios**: si compartís una tablet.', '**Persona usuaria**: alumnado IFC+21 o CFGB.', '**Taller**: profesorado de taller.', '**Docente**: la profesora.']),
-    figure('acc-confirm', ['Mira que sea tu nombre.', 'Si eres tú, pulsa **Entrar**.', 'Si no, pulsa **Salir** y elige otro nombre.']),
+    figure('acc-confirm', ['Mira que sea tu nombre.', 'Los puntos se rellenan al escribir.', 'Escribe tu **código de 4 cifras**. Entra solo al poner la cuarta cifra.', 'Si no eres tú, pulsa **Salir** y elige otro nombre.']),
   ]),
   `<section class="task"><h3>Si algo no sale</h3><div class="faq">
     <div><b>No veo a ninguna persona usuaria</b><p>Aún no estás en un binomio. Pídeselo a la docente.</p></div>
     <div><b>No puedo cambiar el plan</b><p>Está enviado o validado. La docente puede devolverlo.</p></div>
+    <div><b>No me acuerdo de mi código</b><p>Pídele a la docente uno nuevo. Si fallas 5 veces, la cuenta se bloquea 15 minutos.</p></div>
     <div><b>Me vuelve a pedir la contraseña</b><p>Pasa en un aparato nuevo o al cabo de unas dos semanas.</p></div>
     <div><b>No guarda nada</b><p>Mira si sale el aviso amarillo de «Sin conexión».</p></div>
   </div></section>`,

@@ -169,8 +169,10 @@ function startApp(fresh) {
 // Al publicar una actualización: cambia `id` (fecha nueva) y reescribe `items`.
 // Cada persona ve el aviso una vez por versión, en este mismo dispositivo.
 const RELEASE = {
-  id: '2026-12-02',
+  id: '2026-12-02b',
   items: [
+    { icon: 'key', title: 'Código personal de 4 cifras', text: 'Ahora cada cuenta entra con su nombre y un código secreto de 4 cifras que te da la docente. No lo compartas: tras 5 intentos fallidos la cuenta se bloquea 15 minutos.', roles: ['admin', 'worker', 'support', 'user'] },
+    { icon: 'shield', title: 'Códigos y registro de accesos', text: 'En «Cuentas y roles» puedes generar e imprimir los códigos y ver quién ha intentado entrar en cada cuenta.', roles: ['admin'] },
     { icon: 'target', title: 'Nueva pestaña «Plan de acción»', text: 'En el expediente: grado de empleabilidad, objetivos del curso y todas las actividades que necesitéis, del preparador/a o derivadas a una entidad externa. Con PDF.', roles: ['admin', 'worker'] },
     { icon: 'plus', title: 'Alta por el binomio', text: 'Las preparadoras ya pueden dar de alta a su persona usuaria desde «Personas». Queda vinculada a su binomio.', roles: ['admin', 'worker'] },
     { icon: 'map', title: 'El pacto y las 5 fases', text: 'Siguen en la pestaña «IPI y pacto».', roles: ['admin', 'worker'] },

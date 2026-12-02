@@ -18,6 +18,10 @@ return [
         academic_year VARCHAR(9) NOT NULL DEFAULT '',
         client_id INT UNSIGNED NULL,
         workshop VARCHAR(20) NOT NULL DEFAULT '',
+        pin_hash VARCHAR(255) NULL,
+        pin_failed TINYINT UNSIGNED NOT NULL DEFAULT 0,
+        pin_locked_until DATETIME NULL,
+        auth_version INT UNSIGNED NOT NULL DEFAULT 0,
         active TINYINT(1) NOT NULL DEFAULT 1,
         last_login_at DATETIME NULL,
         last_seen_at DATETIME NULL,
@@ -331,6 +335,18 @@ return [
         KEY idx_fb_client (client_id),
         KEY idx_fb_intervention (intervention_id),
         CONSTRAINT fk_fb_client FOREIGN KEY (client_id) REFERENCES clients (id) ON DELETE CASCADE
+    ) $engine",
+
+    'auth_log' => "CREATE TABLE IF NOT EXISTS auth_log (
+        id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+        user_id INT UNSIGNED NULL,
+        ok TINYINT(1) NOT NULL,
+        ip VARCHAR(45) NOT NULL DEFAULT '',
+        note VARCHAR(120) NOT NULL DEFAULT '',
+        created_at DATETIME NOT NULL,
+        PRIMARY KEY (id),
+        KEY idx_al_user (user_id, created_at),
+        KEY idx_al_created (created_at)
     ) $engine",
 
     'visitors' => "CREATE TABLE IF NOT EXISTS visitors (

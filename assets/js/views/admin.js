@@ -638,7 +638,8 @@ function openUserForm(u, onSaved, { clients = [] } = {}) {
           const v = formValues(form);
           if (!v.name.trim()) return showFormError(form, 'El nombre es obligatorio.');
           try {
-            await post('users.save', { id: u?.id, ...v });
+            const saved = await post('users.save', { id: u?.id, ...v });
+            if (saved.pin) showPins([{ name: v.name, role: v.role, pin: saved.pin }], 'Código de la cuenta nueva');
             toast(u ? 'Cuenta actualizada' : 'Cuenta creada', 'success');
             close();
             onSaved?.();
@@ -674,6 +675,7 @@ function openBulkUsers(onSaved) {
           const form = b.querySelector('form');
           try {
             const r = await post('users.bulk', formValues(form));
+            if (r.created.length) showPins(r.created.map((x) => ({ ...x, role: 'worker' })), 'Códigos de las cuentas nuevas');
             close();
             onSaved?.();
             if (r.errors.length) toast(`${r.errors.length} línea(s) con errores: ${r.errors[0]}`, 'warning', { ms: 9000 });
@@ -687,6 +689,49 @@ function openBulkUsers(onSaved) {
   });
 }
 
+const ROLE_SHORT = { admin: 'Docente', worker: 'Preparador/a', support: 'Taller', user: 'Persona usuaria' };
+
+/** Muestra códigos recién generados (solo se ven ahora) con opción de imprimir tarjetas. */
+function showPins(list, title) {
+  const rows = list.map((p) => `<tr><td>${esc(p.name)}</td><td class="small muted">${esc(ROLE_SHORT[p.role] || '')}</td><td class="pin-code">${esc(p.pin)}</td></tr>`).join('');
+  modal({
+    title,
+    size: list.length > 1 ? 'lg' : 'sm',
+    backdrop: false,
+    body: `<div class="stack">
+      <div class="notice notice-warning">${icon('alert')}<span>Apúntalos o imprímelos ahora: no se pueden volver a consultar. Si alguien pierde su código, genérale uno nuevo.</span></div>
+      <div class="table-wrap"><table class="table"><thead><tr><th>Cuenta</th><th>Perfil</th><th>Código</th></tr></thead><tbody>${rows}</tbody></table></div>
+    </div>`,
+    actions: [
+      { label: 'Imprimir tarjetas', variant: 'secondary', icon: 'printer', onClick: () => printPinCards(list) },
+      { label: 'Hecho', variant: 'primary', icon: 'check' },
+    ],
+  });
+}
+
+function printPinCards(list) {
+  const appUrl = (location.host + location.pathname).replace(/index\.html$/, '');
+  printDocument(`<div class="report">
+    <header class="report-head">${LOGO}<div><h1>Códigos de acceso</h1><p>ALMA-Talent · recorta y entrega cada tarjeta en mano</p></div></header>
+    <div class="pin-cards">${list.map((p) => `<div class="pin-card"><b>${esc(p.name)}</b><span>${esc(ROLE_SHORT[p.role] || '')} · ${esc(appUrl)}</span><span class="pin-code">${esc(p.pin)}</span><span>Código personal: no lo compartas.</span></div>`).join('')}</div>
+  </div>`);
+}
+
+async function openAccessLog() {
+  const m = modal({ title: 'Registro de accesos', size: 'lg', body: skeleton([40, 40, 40]) });
+  try {
+    const list = await get('users.access_log');
+    m.body.innerHTML = list.length
+      ? `<p class="small muted" style="margin-bottom:10px">Últimos 200 intentos de entrada. Muchos fallos seguidos en una cuenta indican que alguien intenta entrar con ella.</p>
+        <div class="table-wrap"><table class="table"><thead><tr><th>Fecha</th><th>Cuenta</th><th>Resultado</th><th>IP</th></tr></thead><tbody>
+        ${list.map((r) => `<tr><td class="nowrap small">${fmt.dateTime(r.created_at)}</td><td>${esc(r.name || '—')}</td><td>${r.ok ? badge('Entró', 'green') : badge(r.note || 'Fallo', 'red')}</td><td class="small muted">${esc(r.ip)}</td></tr>`).join('')}
+        </tbody></table></div>`
+      : emptyState({ icon: 'shield', title: 'Sin registros todavía' });
+  } catch (e) {
+    m.body.innerHTML = emptyState({ icon: 'alert', title: 'No se ha podido cargar', text: e.message });
+  }
+}
+
 async function staff(ctx) {
   let [users, clients] = await Promise.all([get('users.list'), get('clients.list')]);
   if (!ctx.isActive()) return;
@@ -696,6 +741,8 @@ async function staff(ctx) {
   ctx.el.innerHTML = `
     <div class="page-actions">
       <input class="input" style="flex:1 1 240px" type="search" placeholder="Buscar por nombre…" data-q value="${esc(ctx.query.q || '')}" aria-label="Buscar en la plantilla">
+      <button type="button" class="btn btn-primary" data-pins>${icon('key')} Códigos de acceso</button>
+      <button type="button" class="btn btn-secondary" data-access-log>${icon('shield')} Registro de accesos</button>
       <button type="button" class="btn btn-secondary" data-archive-year>${icon('history')} Archivar curso actual</button>
       <button type="button" class="btn btn-secondary" data-bulk>${icon('users')} Alta múltiple</button>
       <button type="button" class="btn btn-primary" data-new>${icon('plus')} Nueva cuenta</button>
@@ -705,7 +752,7 @@ async function staff(ctx) {
 
   const table = (list) => `
     <div class="table-wrap"><table class="table">
-      <thead><tr><th>Persona</th><th>Puesto</th><th>Curso</th><th>Binomio / taller / ficha</th><th>Última conexión</th><th>Estado</th><th></th></tr></thead>
+      <thead><tr><th>Persona</th><th>Puesto</th><th>Curso</th><th>Binomio / taller / ficha</th><th>Código</th><th>Última conexión</th><th>Estado</th><th></th></tr></thead>
       <tbody>${list.map((u) => `
         <tr data-user="${u.id}">
           <td><div class="person">${avatar(u.name, u.color, 'sm')}<div><strong>${esc(u.name)}</strong>${u.employee_code ? `<span>Nº ${esc(u.employee_code)}</span>` : ''}</div></div></td>
@@ -714,10 +761,12 @@ async function staff(ctx) {
           <td>${u.role === 'support' ? badge(WORKSHOPS[u.workshop] || 'Sin taller', 'teal', 'wrench')
             : u.role === 'user' ? badge(u.client_name || 'Sin ficha', 'violet', 'idcard')
               : u.teams.map((t) => badge(t.name, 'gray')).join(' ') || '<span class="small muted">—</span>'}</td>
+          <td class="nowrap">${u.locked ? badge('Bloqueada', 'red', 'lock') : u.has_pin ? badge('Asignado', 'green', 'key') : badge('Sin código', 'amber', 'alert')}</td>
           <td class="small nowrap">${u.last_seen_at ? fmt.relative(u.last_seen_at) : 'Nunca'}</td>
           <td>${u.active ? badge('Activa', 'green') : badge('Desactivada', 'gray')}</td>
           <td class="nowrap">
             <button type="button" class="btn-icon" data-edit title="Editar" aria-label="Editar">${icon('edit')}</button>
+            <button type="button" class="btn-icon" data-pin title="Código nuevo" aria-label="Generar un código nuevo">${icon('key')}</button>
             ${u.id !== ctx.user.id ? `<button type="button" class="btn-icon" data-toggle title="${u.active ? 'Desactivar' : 'Reactivar'}" aria-label="${u.active ? 'Desactivar' : 'Reactivar'}">${icon(u.active ? 'x' : 'check')}</button>` : ''}
           </td>
         </tr>`).join('')}
@@ -743,6 +792,35 @@ async function staff(ctx) {
   ctx.el.querySelector('[data-q]').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); render(); });
   ctx.el.querySelector('[data-new]').addEventListener('click', () => openForm(null));
   ctx.el.querySelector('[data-bulk]').addEventListener('click', () => openBulkUsers(reload));
+  ctx.el.querySelector('[data-access-log]').addEventListener('click', openAccessLog);
+  ctx.el.querySelector('[data-pins]').addEventListener('click', () => {
+    const missing = users.filter((u) => u.active && !u.has_pin).length;
+    modal({
+      title: 'Códigos de acceso',
+      size: 'sm',
+      body: `<div class="stack">
+        <p>Cada cuenta entra con un código personal de 4 cifras. Los códigos solo se ven al generarlos: imprímelos o apúntalos en ese momento.</p>
+        <p class="small muted">${missing > 1 ? `${missing} cuentas activas sin código.` : missing ? 'Una cuenta activa sin código.' : 'Todas las cuentas activas tienen código.'}</p>
+      </div>`,
+      actions: [
+        { label: 'Cancelar' },
+        { label: 'Para todas (renueva)', variant: 'secondary', onClick: async ({ close }) => {
+          if (!(await confirmDialog({ title: 'Renovar todos los códigos', message: 'Todos los códigos actuales (menos el tuyo) dejan de valer y se cierran las sesiones abiertas. Tendrás que repartir los nuevos.', confirmLabel: 'Renovar todos', danger: true }))) return;
+          const list = await post('users.pins', { scope: 'all' });
+          close();
+          showPins(list, 'Códigos nuevos');
+          reload();
+        } },
+        { label: missing > 1 ? `Para las ${missing} sin código` : missing ? 'Para la cuenta sin código' : 'Nada pendiente', variant: 'primary', icon: 'key', onClick: async ({ close }) => {
+          if (!missing) { close(); return; }
+          const list = await post('users.pins', { scope: 'missing' });
+          close();
+          showPins(list, 'Códigos nuevos');
+          reload();
+        } },
+      ],
+    });
+  });
   ctx.el.querySelector('[data-archive-year]').addEventListener('click', async (e) => {
     const activeWorkers = users.filter((u) => u.role === 'worker' && u.active).length;
     if (!activeWorkers) { toast('No hay alumnado activo que archivar.', 'info'); return; }
@@ -764,6 +842,21 @@ async function staff(ctx) {
     if (!row) return;
     const u = users.find((x) => x.id === Number(row.dataset.user));
     if (e.target.closest('[data-edit]')) openForm(u);
+    const pinBtn = e.target.closest('[data-pin]');
+    if (pinBtn) {
+      const mine = u.id === ctx.user.id;
+      const ok = await confirmDialog({
+        title: 'Código nuevo',
+        message: `Se generará un código nuevo para ${u.name}. El anterior deja de valer${mine ? '' : ' y se cerrará cualquier sesión abierta con esta cuenta'}.${u.locked ? ' También se desbloquea la cuenta.' : ''}${mine ? ' Es tu propia cuenta: apunta el código antes de cerrar.' : ''}`,
+        confirmLabel: 'Generar código',
+      });
+      if (!ok) return;
+      await busy(pinBtn, async () => {
+        const r = await post('users.pin', { id: u.id });
+        showPins([r], 'Código nuevo');
+        reload();
+      });
+    }
     if (e.target.closest('[data-toggle]')) {
       if (u.active) {
         const ok = await confirmDialog({ title: 'Desactivar cuenta', message: `${u.name} no podrá acceder a la aplicación. Su historial se conserva.`, confirmLabel: 'Desactivar', danger: true });

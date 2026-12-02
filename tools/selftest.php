@@ -109,21 +109,43 @@ try {
             'role' => 'admin', 'name' => 'Test Dirección', 'position' => 'Dirección / RRHH',
             'employee_code' => '', 'color' => '#15803D', 'active' => 1, 'created_at' => now(),
         ]);
+        $ids['admin_pin'] = set_new_pin($ids['admin']);
         // La base ya puede tener otras cuentas reales: buscamos la nuestra, sin exigir que sea la única.
         $roster = call('auth.roster', [], 'GET');
         must(in_array($ids['admin'], array_column($roster['admins'], 'id'), true), 'roster sin la nueva Dirección');
-        $r = call('auth.enter', ['user_id' => $ids['admin']], 'POST');
+        $r = call('auth.enter', ['user_id' => $ids['admin'], 'pin' => $ids['admin_pin']], 'POST');
         must($r['user']['role'] === 'admin' && strlen($r['csrf']) === 40, 'entrada incorrecta');
         return 'uid ' . $r['user']['id'];
     });
     check('La contraseña general sobrevive a entrar y salir', function () use (&$ids) {
         $_SESSION = ['gate' => 1];
-        call('auth.enter', ['user_id' => $ids['admin']], 'POST', 'KEEP');
+        call('auth.enter', ['user_id' => $ids['admin'], 'pin' => $ids['admin_pin']], 'POST', 'KEEP');
         must(!empty($_SESSION['gate']), 'entrar borra la contraseña general de la sesión');
         call('auth.logout', [], 'POST', 'KEEP');
         must(!empty($_SESSION['gate']), 'salir borra la contraseña general de la sesión');
         $_SESSION = [];
         return null;
+    });
+    check('Código de 4 cifras: incorrecto, bloqueo tras 5 fallos y código nuevo', function () use (&$ids) {
+        $v = call('users.save', ['name' => 'Test Código'], 'POST', $ids['admin']);
+        must(preg_match('/^\d{4}$/', $v['pin']) === 1, 'el alta no devuelve un código de 4 cifras');
+        expect_error(function () use ($v) { call('auth.enter', ['user_id' => $v['id']], 'POST'); }, 403);
+        $wrong = $v['pin'] === '9999' ? '9998' : '9999';
+        for ($i = 1; $i <= 3; $i++) {
+            expect_error(function () use ($v, $wrong) { call('auth.enter', ['user_id' => $v['id'], 'pin' => $wrong], 'POST'); }, 403);
+        }
+        // Sin código + 3 incorrectos = 4 fallos; el 5.º bloquea.
+        expect_error(function () use ($v, $wrong) { call('auth.enter', ['user_id' => $v['id'], 'pin' => $wrong], 'POST'); }, 429);
+        // Bloqueada: ni el código bueno entra.
+        expect_error(function () use ($v) { call('auth.enter', ['user_id' => $v['id'], 'pin' => $v['pin']], 'POST'); }, 429);
+        $n = call('users.pin', ['id' => $v['id']], 'POST', $ids['admin']);
+        must($n['pin'] !== '' && call('auth.enter', ['user_id' => $v['id'], 'pin' => $n['pin']], 'POST')['user']['id'] === $v['id'], 'el código nuevo no desbloquea');
+        must((int)val('SELECT COUNT(*) FROM auth_log WHERE user_id = ? AND ok = 0', [$v['id']]) >= 6, 'no se registran los fallos');
+        must(count(call('users.access_log', [], 'GET', $ids['admin'])) > 0, 'registro de accesos vacío');
+        expect_error(function () use ($ids) { call('users.access_log', [], 'GET', null); }, 401);
+        $list = call('users.list', [], 'GET', $ids['admin']);
+        must(count(array_filter($list, function ($u) use ($v) { return $u['id'] === $v['id'] && $u['has_pin']; })) === 1, 'has_pin');
+        return 'bloqueo tras 5 fallos';
     });
     check('Entrar con una cuenta inexistente', function () {
         return expect_error(function () { call('auth.enter', ['user_id' => 999999], 'POST'); }, 404);
@@ -190,13 +212,16 @@ try {
         return null;
     });
     check('Grupos: entrada conjunta, cambio de persona activa y salida', function () use (&$ids) {
-        $p1 = call('users.save', ['name' => 'Grupo Uno'], 'POST', $ids['admin'])['id'];
-        $p2 = call('users.save', ['name' => 'Grupo Dos'], 'POST', $ids['admin'])['id'];
+        $g1 = call('users.save', ['name' => 'Grupo Uno'], 'POST', $ids['admin']);
+        $g2 = call('users.save', ['name' => 'Grupo Dos'], 'POST', $ids['admin']);
+        $p1 = $g1['id'];
+        $p2 = $g2['id'];
 
-        $r1 = call('auth.enter', ['user_id' => $p1], 'POST');
+        $r1 = call('auth.enter', ['user_id' => $p1, 'pin' => $g1['pin']], 'POST');
         must($r1['user']['id'] === $p1 && $r1['user']['session_mates'] === [], 'la primera entrada no debería tener compañeras');
 
-        $r2 = call('auth.enter', ['user_id' => $p2, 'mode' => 'join'], 'POST', 'KEEP');
+        expect_error(function () use ($p2) { call('auth.enter', ['user_id' => $p2, 'mode' => 'join', 'pin' => '0000'], 'POST', 'KEEP'); }, 403);
+        $r2 = call('auth.enter', ['user_id' => $p2, 'mode' => 'join', 'pin' => $g2['pin']], 'POST', 'KEEP');
         must($r2['user']['id'] === $p1, 'la persona activa no debería cambiar al unirse otra');
         must(count($r2['user']['session_mates']) === 1 && $r2['user']['session_mates'][0]['id'] === $p2, 'no aparece la compañera recién unida');
 

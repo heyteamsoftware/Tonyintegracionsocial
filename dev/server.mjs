@@ -243,6 +243,12 @@ Object.assign(routes, {
   }),
 });
 routes['users.list'] = () => [{ ...admin, active: true, teams: [], last_seen_at: stamp(0) }, ...workers.map((w, i) => ({ ...w, role: 'worker', position: 'Preparador/a laboral', employee_code: `IS-00${i + 1}`, active: true, last_seen_at: i === 5 ? null : stamp(i * 50), teams: teams.filter((t) => t.members.some((m) => m.id === w.id)) })), { ...supportUser, active: true, teams: [] }, { ...personUser, client_name: 'Álex R.', active: true, teams: [] }];
+{ const base = routes['users.list']; routes['users.list'] = () => base().map((u, i) => ({ ...u, has_pin: i !== 4, locked: i === 3 })); }
+const fakePin = () => String(1000 + Math.floor(Math.random() * 9000));
+routes['users.pin'] = (_, q, b) => { const u = routes['users.list']().find((x) => x.id === Number(b.id)) || admin; return { id: u.id, name: u.name, role: u.role, pin: fakePin() }; };
+routes['users.pins'] = (_, q, b) => routes['users.list']().filter((u) => b.scope === 'all' ? u.id !== admin.id : !u.has_pin).map((u) => ({ id: u.id, name: u.name, role: u.role, pin: fakePin() }));
+routes['users.access_log'] = () => workers.slice(0, 6).flatMap((w, i) => [{ id: i * 2 + 1, user_id: w.id, name: w.name, role: 'worker', ok: 1, ip: `10.0.0.${20 + i}`, note: '', created_at: stamp(i * 30) }, ...(i === 2 ? [{ id: 99, user_id: admin.id, name: admin.name, role: 'admin', ok: 0, ip: '10.0.0.77', note: 'Código incorrecto', created_at: stamp(i * 30 + 5) }] : [])]);
+{ const enter = routes['auth.enter']; routes['auth.enter'] = (r, q, b) => { if (String(b.pin) === '1111') { const e = new Error('Código incorrecto. Te quedan 4 intentos.'); e.status = 403; throw e; } return enter(r, q, b); }; }
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
@@ -254,7 +260,12 @@ http.createServer(async (req, res) => {
     try { parsed = JSON.parse(body || '{}'); } catch { parsed = {}; }
     const route = url.searchParams.get('r');
     const handler = routes[route];
-    const data = handler ? handler(cookieRole, Object.fromEntries(url.searchParams), parsed) : (req.method === 'POST' ? { id: 1, ids: [1], copied: 0 } : []);
+    let data;
+    try { data = handler ? handler(cookieRole, Object.fromEntries(url.searchParams), parsed) : (req.method === 'POST' ? { id: 1, ids: [1], copied: 0 } : []); } catch (e) {
+      res.writeHead(e.status || 500, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: false, error: e.message }));
+      return;
+    }
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({ ok: true, data }));
     return;

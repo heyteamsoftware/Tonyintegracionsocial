@@ -11,14 +11,15 @@ const PHONE = { width: 400, height: 940, deviceScaleFactor: 2, isMobile: true, h
 const DESK = { width: 1280, height: 900, deviceScaleFactor: 2 };
 fs.mkdirSync(OUT, { recursive: true });
 const meta = {};
+const RELEASE_ID = /const RELEASE = \{\s*id: '([^']+)'/.exec(fs.readFileSync(path.join(__dirname, '../../assets/js/app.js'), 'utf8'))[1];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function role(page, r, vp, hash) {
   await page.setViewport(vp);
   await page.goto(`${BASE}?as=${r}`, { waitUntil: 'networkidle0' });
-  await page.evaluate(() => {
-    try { for (const id of [1, 2, 20, 21]) localStorage.setItem(`is-release-seen-${id}`, '2026-12-02'); } catch {}
-  });
+  await page.evaluate((rel) => {
+    try { for (const id of [1, 2, 20, 21]) localStorage.setItem(`is-release-seen-${id}`, rel); } catch {}
+  }, RELEASE_ID);
   await page.goto(`${BASE}#${hash}`, { waitUntil: 'networkidle0' });
   await page.reload({ waitUntil: 'networkidle0' });
   await wait(700);
@@ -104,7 +105,9 @@ async function draw(page, sel) {
   await page.evaluate(() => document.querySelector('[data-user]').click());
   await wait(500);
   await scrollTo(page, '.login-card', 'start');
-  await shot(page, 'acc-confirm', [['.confirm-person'], ['[data-yes]'], ['[data-no]']]);
+  await page.evaluate(() => { const k = (d) => [...document.querySelectorAll('[data-pad] button')].find((x) => x.textContent.trim() === d).click(); k('2'); k('7'); });
+  await wait(300);
+  await shot(page, 'acc-confirm', [['.confirm-person'], ['[data-dots]'], ['[data-pad]'], ['[data-no]']]);
 
   // --- Docente (antes que la preparadora: el IPI de ejemplo está «enviado») --
   await role(page, 'admin', DESK, '/panel');

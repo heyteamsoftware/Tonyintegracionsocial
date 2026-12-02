@@ -59,7 +59,18 @@ function gate_kept(): array
     return empty($_SESSION['gate']) ? [] : ['gate' => 1];
 }
 
-/** Entrar: sin contraseña, basta con confirmar «¿Eres [Nombre]?». */
+const PIN_MAX_FAILS = 5;
+const PIN_LOCK_MINUTES = 15;
+
+function auth_log(?int $userId, bool $ok, string $note = ''): void
+{
+    insert('auth_log', ['user_id' => $userId, 'ok' => $ok ? 1 : 0, 'ip' => client_ip(), 'note' => mb_substr($note, 0, 120), 'created_at' => now()]);
+}
+
+/**
+ * Entrar: elegir el nombre y escribir su código personal de 4 cifras. Tras
+ * 5 fallos seguidos la cuenta se bloquea 15 minutos (no se puede adivinar).
+ */
 function route_auth_enter(): array
 {
     require_post();
@@ -67,18 +78,42 @@ function route_auth_enter(): array
     if (!$userId) {
         throw new ApiError('Selecciona tu nombre.');
     }
-    // "join": se suma a la sesión ya abierta (acceso por Grupos con varias
+    // "join": se suma a la sesión ya abierta (acceso por Binomios con varias
     // personas). Sin sesión previa no tiene sentido: se comporta como entrada normal.
     $join = in_str('mode') === 'join' && session_uids();
 
-    $u = row('SELECT id, active FROM users WHERE id = ?', [$userId]);
+    $u = row('SELECT id, active, pin_hash, pin_failed, pin_locked_until, auth_version FROM users WHERE id = ?', [$userId]);
     if (!$u) {
         throw new ApiError('Esa cuenta ya no existe. Recarga la pantalla de acceso.', 404);
     }
     if ((int)$u['active'] !== 1) {
-        throw new ApiError('Esta cuenta está desactivada. Contacta con Dirección.', 403);
+        throw new ApiError('Esta cuenta está desactivada. Habla con la docente.', 403);
     }
-    q('UPDATE users SET last_login_at = ?, last_seen_at = ? WHERE id = ?', [now(), now(), $u['id']]);
+    if (!$u['pin_hash']) {
+        throw new ApiError('Tu cuenta aún no tiene código. Pídeselo a la docente.', 403);
+    }
+    if ($u['pin_locked_until'] && $u['pin_locked_until'] > now()) {
+        auth_log($userId, false, 'bloqueada');
+        throw new ApiError('Demasiados intentos fallidos. Espera hasta las ' . date('H:i', strtotime($u['pin_locked_until'])) . ' o pide a la docente un código nuevo.', 429);
+    }
+    if (!defined('TEST_MODE')) {
+        usleep(400000);
+    }
+    $pin = in_str('pin', 8);
+    if (!preg_match('/^\d{4}$/', $pin) || !password_verify($pin, $u['pin_hash'])) {
+        $fails = (int)$u['pin_failed'] + 1;
+        if ($fails >= PIN_MAX_FAILS) {
+            q('UPDATE users SET pin_failed = 0, pin_locked_until = ? WHERE id = ?', [date('Y-m-d H:i:s', time() + PIN_LOCK_MINUTES * 60), $userId]);
+            auth_log($userId, false, 'código incorrecto · bloqueo');
+            throw new ApiError('Código incorrecto. La cuenta queda bloqueada ' . PIN_LOCK_MINUTES . ' minutos.', 429);
+        }
+        q('UPDATE users SET pin_failed = ? WHERE id = ?', [$fails, $userId]);
+        auth_log($userId, false, 'código incorrecto');
+        $left = PIN_MAX_FAILS - $fails;
+        throw new ApiError('Código incorrecto. ' . ($left === 1 ? 'Te queda 1 intento.' : "Te quedan $left intentos."), 403);
+    }
+    q('UPDATE users SET last_login_at = ?, last_seen_at = ?, pin_failed = 0, pin_locked_until = NULL WHERE id = ?', [now(), now(), $u['id']]);
+    auth_log($userId, true, $join ? 'entrada en binomio' : '');
 
     if ($join) {
         // Se añade a quienes ya han entrado; la persona activa no cambia.
@@ -89,6 +124,7 @@ function route_auth_enter(): array
         }
         $_SESSION = gate_kept() + ['uids' => [(int)$u['id']], 'active' => (int)$u['id'], 'seen' => time()];
     }
+    $_SESSION['av'][(int)$u['id']] = (int)$u['auth_version'];
     unset($GLOBALS['__user']);
 
     return ['user' => current_user(), 'csrf' => csrf_token(), 'server_ts' => time()];

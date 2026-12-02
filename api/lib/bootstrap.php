@@ -560,6 +560,24 @@ function session_active_uid(): int
     return in_array($active, $uids, true) ? $active : $uids[0];
 }
 
+/** Código de 4 cifras al azar, sin los muy fáciles de adivinar. */
+function generate_pin(): string
+{
+    $weak = ['1234', '4321', '0000', '1111', '2222', '3333', '4444', '5555', '6666', '7777', '8888', '9999', '1212', '2580', '0123', '9876', '6789', '1122'];
+    do {
+        $pin = str_pad((string)random_int(0, 9999), 4, '0', STR_PAD_LEFT);
+    } while (in_array($pin, $weak, true));
+    return $pin;
+}
+
+/** Asigna un código nuevo, desbloquea la cuenta y cierra sus sesiones abiertas. */
+function set_new_pin(int $uid): string
+{
+    $pin = generate_pin();
+    q('UPDATE users SET pin_hash = ?, pin_failed = 0, pin_locked_until = NULL, auth_version = auth_version + 1 WHERE id = ?', [password_hash($pin, PASSWORD_DEFAULT), $uid]);
+    return $pin;
+}
+
 function session_remove_uid(int $uid): void
 {
     $uids = array_values(array_diff(session_uids(), [$uid]));
@@ -579,13 +597,18 @@ function current_user(): ?array
     if (isset($GLOBALS['__user']) && $GLOBALS['__user']['id'] === $uid) {
         return $GLOBALS['__user'];
     }
-    $u = row('SELECT id, role, name, position, employee_code, color, client_id, workshop FROM users WHERE id = ? AND active = 1', [$uid]);
+    $u = row('SELECT id, role, name, position, employee_code, color, client_id, workshop, auth_version FROM users WHERE id = ? AND active = 1', [$uid]);
+    // Un código nuevo (o una sesión anterior a los códigos) invalida la sesión de esa persona.
+    if ($u && !defined('TEST_MODE') && (int)($_SESSION['av'][$uid] ?? -1) !== (int)$u['auth_version']) {
+        $u = null;
+    }
     if (!$u) {
         // La cuenta activa ya no es válida (p. ej. desactivada entre medias):
         // la quitamos de la sesión y probamos con quien quede, si queda alguien.
         session_remove_uid($uid);
         return current_user();
     }
+    unset($u['auth_version']);
     $u['id'] = (int)$u['id'];
     $u['client_id'] = $u['client_id'] !== null ? (int)$u['client_id'] : null;
 

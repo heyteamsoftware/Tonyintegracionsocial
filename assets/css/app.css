@@ -1217,3 +1217,24 @@ fieldset.act-card { margin: 0; min-width: 0; }
 .plan-save .spacer { display: none; }
 .plan-save [type=submit] { flex: 1 1 auto; }
 @media (min-width: 1024px) { .plan-save { bottom: 96px; } }
+
+/* Código de acceso de 4 cifras */
+.pin-dots { display: flex; justify-content: center; gap: 16px; margin: 6px 0 14px; }
+.pin-dots span { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border-strong); transition: background .12s, border-color .12s; }
+.pin-dots span.on { background: var(--brand-600); border-color: var(--brand-600); }
+.pin-dots.shake { animation: pin-shake .35s; }
+@keyframes pin-shake { 25% { transform: translateX(-8px); } 50% { transform: translateX(8px); } 75% { transform: translateX(-4px); } }
+.pin-pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 320px; margin: 0 auto; }
+.pin-pad button { min-height: 60px; border-radius: 16px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text); font: 700 24px/1 inherit; cursor: pointer; display: grid; place-items: center; }
+.pin-pad button:active { background: var(--brand-50); border-color: var(--brand-600); }
+.pin-pad button:focus-visible { outline: 3px solid var(--brand-500); outline-offset: 2px; }
+.pin-pad .pin-aux { font-size: 12px; font-weight: 600; color: var(--muted); gap: 2px; }
+.pin-pad .pin-aux .icon { width: 20px; height: 20px; }
+.pin-pad.is-busy { opacity: .55; pointer-events: none; }
+.pin-code { font: 800 22px/1 ui-monospace, Consolas, monospace; letter-spacing: .18em; color: var(--brand-800); }
+.pin-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4mm; }
+.pin-card { border: 1.5px dashed #94a3b8; border-radius: 3mm; padding: 4mm 5mm; break-inside: avoid; }
+.pin-card b { display: block; font-size: 12pt; }
+.pin-card span { display: block; font-size: 9pt; color: #475569; }
+.pin-card .pin-code { display: block; margin-top: 2mm; font-size: 20pt; color: #0f1e33; }
+@media (prefers-reduced-motion: reduce) { .pin-dots.shake { animation: none; } }
