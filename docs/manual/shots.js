@@ -17,7 +17,7 @@ async function role(page, r, vp, hash) {
   await page.setViewport(vp);
   await page.goto(`${BASE}?as=${r}`, { waitUntil: 'networkidle0' });
   await page.evaluate(() => {
-    try { for (const id of [1, 2, 20, 21]) localStorage.setItem(`is-release-seen-${id}`, '2026-11-30'); } catch {}
+    try { for (const id of [1, 2, 20, 21]) localStorage.setItem(`is-release-seen-${id}`, '2026-12-02'); } catch {}
   });
   await page.goto(`${BASE}#${hash}`, { waitUntil: 'networkidle0' });
   await page.reload({ waitUntil: 'networkidle0' });
@@ -159,6 +159,22 @@ async function draw(page, sel) {
 
   await go(page, '/usuarios/1?tab=ficha');
   await shot(page, 'w-expediente', [['.file-tabs'], ['[data-edit]'], ['[data-sos]']]);
+
+  await go(page, '/usuarios');
+  await shot(page, 'w-alta', [['[data-new-client]'], ['.client-card']]);
+
+  await go(page, '/usuarios/1?tab=plan');
+  await page.evaluate(() => document.querySelector('[data-panel] [data-edit]').click());
+  await wait(500);
+  await page.addStyleTag({ content: '.plan-save{visibility:hidden}' });
+  await scrollTo(page, '[data-form] .seg', 'start');
+  await shot(page, 'w-plan-1', [['[data-form] .seg'], ['[data-emp="strengths"]'], ['section:has([data-objs]) .fieldset-title']]);
+  await scrollTo(page, '[data-act]', 'start');
+  await shot(page, 'w-plan-2', [['[data-act] [data-k="name"]'], ['[data-act] [data-objchecks]'], ['[data-act] [data-k="steps"]']]);
+  await page.addStyleTag({ content: '.plan-save{visibility:visible!important}' });
+  await scrollTo(page, '[data-act-add="prep"]', 'center');
+  await shot(page, 'w-plan-3', [['[data-act-add="prep"]'], ['[data-act-add="ext"]'], ['.plan-save [type=submit]']]);
+  await page.evaluate(() => { try { localStorage.removeItem('is-plan-draft-1'); } catch {} });
 
   await go(page, '/usuarios/1?tab=entrevista');
   await page.evaluate(() => document.querySelector('[data-panel] [data-edit]').click());

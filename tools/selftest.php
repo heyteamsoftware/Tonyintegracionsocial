@@ -293,7 +293,6 @@ try {
             'program' => 'IFC+21', 'workshop' => 'almacen', 'profile' => ['health' => ['job_impact' => 'Necesita pausas cortas', 'types' => ['intelectual']], 'personal' => ['nif' => '00000000T'], 'Mala-Clave' => 'x']];
         call('clients.save', $payload, 'POST', $ids['w1']);
         expect_error(function () use ($ids, $payload) { call('clients.save', $payload, 'POST', $ids['w3']); }, 403);
-        expect_error(function () use ($ids) { call('clients.save', ['name' => 'Nueva'], 'POST', $ids['w1']); }, 403);
         $raw = row('SELECT profile_enc, workshop FROM clients WHERE id = ?', [$ids['client']]);
         must(strpos((string)$raw['profile_enc'], SEAL_PREFIX) === 0 && strpos((string)$raw['profile_enc'], '00000000T') === false, 'el perfil no está cifrado');
         $c = call('clients.get', ['id' => $ids['client']], 'GET', $ids['admin']);
@@ -307,6 +306,41 @@ try {
         must(strpos((string)val('SELECT data_enc FROM interviews WHERE client_id = ?', [$ids['client']]), SEAL_PREFIX) === 0, 'entrevista sin cifrar');
         expect_error(function () use ($ids) { call('interviews.get', ['client_id' => $ids['client']], 'GET', $ids['w3']); }, 403);
         return null;
+    });
+    check('Alta por la preparadora: queda vinculada a su binomio', function () use (&$ids) {
+        $new = call('clients.save', ['name' => 'Test Alta Alumna', 'program' => 'CFGB', 'workshop' => 'carpinteria'], 'POST', $ids['w1'])['id'];
+        $see = function ($uid) use ($new) { return in_array($new, array_column(call('clients.list', [], 'GET', $uid), 'id'), true); };
+        must($see($ids['w1']) && $see($ids['w2']), 'la persona dada de alta no la ven las dos del binomio');
+        must(!$see($ids['w3']), 'la ve alguien de fuera del binomio');
+        $team = row('SELECT t.id, t.name FROM teams t WHERE t.client_id = ?', [$new]);
+        must($team && (int)val('SELECT COUNT(*) FROM team_members WHERE team_id = ?', [$team['id']]) === 2, 'binomio nuevo incorrecto');
+        $solo = call('users.save', ['name' => 'Test Sin Binomio'], 'POST', $ids['admin'])['id'];
+        $own = call('clients.save', ['name' => 'Test Alta Solitaria'], 'POST', $solo)['id'];
+        must(in_array($own, array_column(call('clients.list', [], 'GET', $solo), 'id'), true), 'sin binomio previo no ve su alta');
+        return $team['name'];
+    });
+    check('Plan de acción: empleabilidad, objetivos y actividades', function () use (&$ids) {
+        $data = [
+            'employability' => ['level' => 'medio_bajo', 'strengths' => 'Puntual', 'justification' => str_repeat('Texto largo. ', 600)],
+            'objectives' => [['id' => 'o1', 'text' => 'Elaborar su CV', 'indicator' => 'CV impreso'], ['id' => 'o2', 'text' => 'Visitar una empresa'], ['id' => 'o3', 'text' => '']],
+            'activities' => [
+                ['id' => 'a1', 'type' => 'prep', 'name' => 'Taller de CV', 'objectives' => ['o1', 'o9'], 'steps' => "1. Recoger datos
+2. Redactar", 'place' => 'Aula'],
+                ['id' => 'a2', 'type' => 'ext', 'entity' => 'Servicio Canario de Empleo', 'contact' => 'Orientadora', 'name' => 'Inscripción', 'objectives' => ['o2']],
+                ['id' => 'a3', 'type' => 'raro', 'name' => 'Visita'],
+            ],
+        ];
+        $r = call('plan.save', ['client_id' => $ids['client'], 'data' => $data], 'POST', $ids['w1']);
+        $d = (array)$r['data'];
+        must(count($d['objectives']) === 2, 'debe descartar objetivos vacíos');
+        must($d['activities'][0]['objectives'] === ['o1'], 'debe quitar objetivos inexistentes de las actividades');
+        must($d['activities'][2]['type'] === 'prep', 'tipo de actividad no válido aceptado');
+        must(strlen($d['employability']['justification']) > 7000, 'recorta textos largos');
+        expect_error(function () use ($ids, $data) { $data['activities'][1]['entity'] = ''; call('plan.save', ['client_id' => $ids['client'], 'data' => $data], 'POST', $ids['w1']); }, 400);
+        expect_error(function () use ($ids) { call('plan.get', ['client_id' => $ids['client']], 'GET', $ids['w3']); }, 403);
+        must(strpos((string)val('SELECT data_enc FROM action_plans WHERE client_id = ?', [$ids['client']]), SEAL_PREFIX) === 0, 'plan sin cifrar');
+        must(call('plan.get', ['client_id' => $ids['client']], 'GET', $ids['w2'])['exists'], 'la compañera no ve el plan');
+        return count($d['activities']) . ' actividades';
     });
     check('IPI: pacto, firmas, envío, bloqueo, devolución y validación', function () use (&$ids) {
         $sig = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';

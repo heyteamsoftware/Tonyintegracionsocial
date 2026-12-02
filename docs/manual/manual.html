@@ -40,6 +40,7 @@ b{font-weight:800}
 .task .intro{margin:0 0 4mm;color:var(--soft);font-size:10.5pt}
 .figs{display:grid;gap:6mm}
 .figs.n1 .fig.phone{display:grid;grid-template-columns:58mm minmax(0,1fr);gap:7mm;align-items:start}
+.figs.n1 .fig.phone.small{grid-template-columns:44mm minmax(0,1fr)}
 .figs.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .figs.n3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .figs.n2 .fig.phone .shot{width:58mm;margin:0 auto}
@@ -63,6 +64,12 @@ b{font-weight:800}
 .pair .figs.n1 .fig.phone{display:block}
 .pair .figs.n1 .fig.phone .shot{width:62mm;margin:0 auto}
 .pair .fig.wide .steps{display:block}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6mm}
+.trio .task{margin:0}
+.trio .figs.n1 .fig.phone,.trio .figs.n1 .fig.phone.small{display:block}
+.trio .fig.phone .shot{width:47mm;margin:0 auto}
+.trio .steps li{font-size:10pt}
+.trio .task h3{font-size:13.5pt}
 .scale{width:100%;border-collapse:collapse;font-size:10.5pt}
 .scale td,.scale th{border-bottom:1px solid var(--line);padding:2.4mm 3mm;text-align:left}
 .scale th{color:var(--soft);font-weight:600;font-size:9.5pt}
@@ -91,7 +98,7 @@ b{font-weight:800}
   </div>
   <div class="index">
     <div style="--c:#15803d"><b>1. Entrar en la app</b><span>Para todo el mundo, y qué hacer si algo no sale</span></div>
-    <div style="--c:#15803d"><b>2. Preparador/a laboral</b><span>Fichar, expediente, entrevista, derivaciones, plan, cuaderno y empresas</span></div>
+    <div style="--c:#15803d"><b>2. Preparador/a laboral</b><span>Alta, fichar, expediente, entrevista, plan de acción, IPI, cuaderno y empresas</span></div>
     <div style="--c:#1d4ed8"><b>3. Docente</b><span>Cuadro de mando, altas, binomios, validar y evaluar</span></div>
     <div style="--c:#b45309"><b>4. Taller y persona usuaria</b><span>Sus vistas y la escala de autonomía</span></div>
   </div>
@@ -171,6 +178,20 @@ b{font-weight:800}
   </section>
    
   <section class="task ">
+    <h3>Dar de alta a tu persona usuaria</h3>
+    <p class="intro">Menú <b>Personas</b>. Con los datos que saquéis de la entrevista.</p>
+    <div class="figs n1">
+    <div class="fig phone ">
+      <div class="shot" style="aspect-ratio:0.4255"><img src="img/w-alta.png" alt="">
+      <span class="ring" style="left:3.50%;top:18.39%;width:72.95%;height:4.68%"></span>
+      <span class="num" style="left:3.50%;top:18.39%">1</span>
+      <span class="ring" style="left:3.50%;top:24.78%;width:93.00%;height:26.16%"></span>
+      <span class="num" style="left:3.50%;top:24.78%">2</span></div>
+      <div class="txt"><ol class="steps"><li><b>Dar de alta a una persona usuaria</b>: se abre su ficha completa (los 7 bloques). Rellénala y pulsa <b>Guardar ficha</b>.</li><li>Ya aparece aquí, y también a tu compañera de binomio.</li></ol>
+      </div>
+    </div></div>
+  </section></div><div class="trio">
+  <section class="task ">
     <h3>Abrir el expediente de tu persona</h3>
     
     <div class="figs n1">
@@ -182,10 +203,11 @@ b{font-weight:800}
       <span class="num" style="left:61.43%;top:15.90%">2</span>
       <span class="ring" style="left:3.50%;top:85.96%;width:93.00%;height:5.96%"></span>
       <span class="num" style="left:3.50%;top:85.96%">3</span></div>
-      <div class="txt"><ol class="steps"><li>Seis pestañas: Ficha, Entrevista, Plan, Derivaciones, Cuaderno y Binomio.</li><li><b>Editar ficha</b> para completar sus datos.</li><li>Botón rojo en una emergencia: dice qué hacer y a quién llamar.</li></ol>
+      <div class="txt"><ol class="steps"><li>Siete pestañas: Ficha, Entrevista, Plan de acción, IPI y pacto, Derivaciones, Cuaderno y Binomio.</li><li><b>Editar ficha</b> para completar o corregir sus datos.</li><li>Botón rojo en una emergencia: dice qué hacer y a quién llamar.</li></ol>
       </div>
     </div></div>
-  </section></div><div class="pair">
+  </section>
+   
   <section class="task ">
     <h3>Hacer la entrevista diagnóstica</h3>
     <p class="intro">En las dos primeras sesiones. Pestaña <b>Entrevista</b> → <b>Empezar entrevista</b>.</p>
@@ -203,9 +225,9 @@ b{font-weight:800}
    
   <section class="task ">
     <h3>Derivar a un servicio externo</h3>
-    <p class="intro">Pestaña <b>Derivaciones</b> del expediente.</p>
+    <p class="intro">Pestaña <b>Derivaciones</b> del expediente, para el seguimiento formal de cada derivación.</p>
     <div class="figs n1">
-    <div class="fig phone ">
+    <div class="fig phone small">
       <div class="shot" style="aspect-ratio:0.4255"><img src="img/w-derivacion.png" alt="">
       <span class="ring" style="left:51.74%;top:48.17%;width:40.51%;height:3.83%"></span>
       <span class="num" style="left:51.74%;top:48.17%">1</span>
@@ -216,8 +238,46 @@ b{font-weight:800}
     </div></div>
   </section></div>
   <section class="task ">
-    <h3>Firmar el plan (IPI) y enviarlo</h3>
-    <p class="intro">Pestaña <b>Plan (IPI)</b> → <b>Crear plan</b>. Rellena la fecha de inicio y la próxima cita, y revisa las 5 fases (ya vienen escritas de ejemplo).</p>
+    <h3>Hacer el plan de acción del curso</h3>
+    <p class="intro">Pestaña <b>Plan de acción</b> → <b>Empezar el plan</b>. Se va guardando como borrador en el aparato mientras escribís; al acabar, <b>Guardar plan</b>.</p>
+    <div class="figs n3">
+    <div class="fig phone ">
+      <div class="shot" style="aspect-ratio:0.4255"><img src="img/w-plan-1.png" alt="">
+      <span class="ring" style="left:7.75%;top:8.49%;width:84.50%;height:4.57%"></span>
+      <span class="num" style="left:7.75%;top:8.49%">1</span>
+      <span class="ring" style="left:7.75%;top:17.64%;width:84.50%;height:12.77%"></span>
+      <span class="num" style="left:7.75%;top:17.64%">2</span>
+      <span class="ring" style="left:7.75%;top:70.83%;width:84.50%;height:3.09%"></span>
+      <span class="num" style="left:7.75%;top:70.83%">3</span></div>
+      <div class="txt"><ol class="steps"><li>Grado de empleabilidad: bajo, medio-bajo, medio-alto o alto.</li><li>Fortalezas, dificultades y por qué ese grado.</li><li>Debajo, los objetivos para el curso (O1, O2…) y cómo sabréis que se ha logrado. <b>Añadir objetivo</b> para poner todos los que pactéis.</li></ol>
+      </div>
+    </div>
+    <div class="fig phone ">
+      <div class="shot" style="aspect-ratio:0.4255"><img src="img/w-plan-2.png" alt="">
+      <span class="ring" style="left:8.75%;top:21.34%;width:83.50%;height:4.89%"></span>
+      <span class="num" style="left:8.75%;top:21.34%">1</span>
+      <span class="ring" style="left:8.75%;top:30.81%;width:83.50%;height:20.00%"></span>
+      <span class="num" style="left:8.75%;top:30.81%">2</span>
+      <span class="ring" style="left:8.75%;top:55.39%;width:83.50%;height:18.17%"></span>
+      <span class="num" style="left:8.75%;top:55.39%">3</span></div>
+      <div class="txt"><ol class="steps"><li>Nombre de la actividad.</li><li>Marca qué objetivos cubre.</li><li>Desarrollo paso a paso. Después: espacio, recursos, temporalización y resultados esperados.</li></ol>
+      </div>
+    </div>
+    <div class="fig phone ">
+      <div class="shot" style="aspect-ratio:0.4255"><img src="img/w-plan-3.png" alt="">
+      <span class="ring" style="left:3.50%;top:61.68%;width:61.79%;height:4.68%"></span>
+      <span class="num" style="left:3.50%;top:61.68%">1</span>
+      <span class="ring" style="left:3.50%;top:67.21%;width:64.79%;height:4.68%"></span>
+      <span class="num" style="left:3.50%;top:67.21%">2</span>
+      <span class="ring" style="left:32.31%;top:74.98%;width:61.44%;height:4.68%"></span>
+      <span class="num" style="left:32.31%;top:74.98%">3</span></div>
+      <div class="txt"><ol class="steps"><li><b>Actividad del preparador/a</b>: la hacéis vosotros.</li><li><b>Derivación a entidad externa</b>: con su entidad y persona de contacto.</li><li><b>Guardar plan</b>. Podéis añadir todas las actividades que queráis.</li></ol>
+      </div>
+    </div></div>
+  </section>
+  <section class="task ">
+    <h3>Firmar el pacto (IPI) y enviarlo</h3>
+    <p class="intro">Pestaña <b>IPI y pacto</b> → <b>Crear plan</b>. Rellena la fecha de inicio y la próxima cita, y revisa las 5 fases (ya vienen escritas de ejemplo).</p>
     <div class="figs n2">
     <div class="fig phone ">
       <div class="shot" style="aspect-ratio:0.4255"><img src="img/w-ipi-firma.png" alt="">
@@ -329,7 +389,7 @@ b{font-weight:800}
   </section>
   <section class="task ">
     <h3>Validar un plan (IPI)</h3>
-    <p class="intro">Cuando un binomio envía un plan, aparece en los avisos. Ábrelo en la pestaña <b>Plan (IPI)</b>.</p>
+    <p class="intro">Cuando un binomio envía un plan, aparece en los avisos. Ábrelo en la pestaña <b>IPI y pacto</b>.</p>
     <div class="figs n1">
     <div class="fig wide ">
       <div class="shot" style="aspect-ratio:3.4198"><img src="img/a-ipi.png" alt="">

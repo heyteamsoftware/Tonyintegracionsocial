@@ -101,17 +101,14 @@ function route_clients_get(): array
 }
 
 /**
- * Alta solo por la docente; el perfilado (Módulo 1) lo completan también las
- * preparadoras del binomio asignado.
+ * Alta y perfilado (Módulo 1): la docente o las preparadoras. Cuando da el alta
+ * una preparadora, la persona queda vinculada a su binomio.
  */
 function route_clients_save(): array
 {
     require_post();
     $u = staff();
     $id = in_int('id');
-    if (!$id && $u['role'] !== 'admin') {
-        throw new ApiError('El alta de personas usuarias la hace la docente.', 403);
-    }
     if ($id) {
         $id = client_for($u, 'id');
     }
@@ -136,9 +133,51 @@ function route_clients_save(): array
     } else {
         $data['active'] = 1;
         $data['created_at'] = now();
-        $id = insert('clients', $data);
+        $id = tx(function () use ($data, $u) {
+            $id = insert('clients', $data);
+            if ($u['role'] === 'worker') {
+                link_client_to_worker($u['id'], $id, $data['name']);
+            }
+            return $id;
+        });
     }
     return ['id' => $id];
+}
+
+/**
+ * Binomio de la preparadora sin persona asignada, o uno nuevo con ella y sus
+ * compañeras de binomio. La docente puede reorganizarlo después en «Binomios».
+ */
+function link_client_to_worker(int $uid, int $clientId, string $name): void
+{
+    $free = val(
+        'SELECT t.id FROM teams t JOIN team_members tm ON tm.team_id = t.id
+         WHERE tm.user_id = ? AND t.active = 1 AND t.client_id IS NULL ORDER BY t.id LIMIT 1',
+        [$uid]
+    );
+    if ($free) {
+        q('UPDATE teams SET client_id = ? WHERE id = ?', [$clientId, (int)$free]);
+        return;
+    }
+    $mates = array_map('intval', array_column(rows(
+        'SELECT DISTINCT tm2.user_id FROM team_members tm
+         JOIN teams t ON t.id = tm.team_id AND t.active = 1
+         JOIN team_members tm2 ON tm2.team_id = t.id
+         JOIN users u ON u.id = tm2.user_id AND u.active = 1
+         WHERE tm.user_id = ?',
+        [$uid]
+    ), 'user_id'));
+    $teamName = 'Binomio · ' . $name;
+    $teamId = insert('teams', [
+        'name'       => function_exists('mb_substr') ? mb_substr($teamName, 0, 80) : substr($teamName, 0, 80),
+        'client_id'  => $clientId,
+        'color'      => USER_COLORS[(int)val('SELECT COUNT(*) FROM teams') % count(USER_COLORS)],
+        'active'     => 1,
+        'created_at' => now(),
+    ]);
+    foreach (array_unique(array_merge([$uid], $mates)) as $m) {
+        insert('team_members', ['team_id' => $teamId, 'user_id' => $m]);
+    }
 }
 
 function route_clients_toggle(): array

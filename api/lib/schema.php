@@ -251,6 +251,15 @@ return [
         CONSTRAINT fk_ipi_client FOREIGN KEY (client_id) REFERENCES clients (id) ON DELETE CASCADE
     ) $engine",
 
+    'action_plans' => "CREATE TABLE IF NOT EXISTS action_plans (
+        client_id INT UNSIGNED NOT NULL,
+        data_enc MEDIUMTEXT NULL,
+        updated_by INT UNSIGNED NULL,
+        updated_at DATETIME NOT NULL,
+        PRIMARY KEY (client_id),
+        CONSTRAINT fk_ap_client FOREIGN KEY (client_id) REFERENCES clients (id) ON DELETE CASCADE
+    ) $engine",
+
     'referrals' => "CREATE TABLE IF NOT EXISTS referrals (
         id INT UNSIGNED NOT NULL AUTO_INCREMENT,
         client_id INT UNSIGNED NOT NULL,

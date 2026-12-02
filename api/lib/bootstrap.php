@@ -409,7 +409,7 @@ function clean_tree($v, int $depth = 0)
     }
     if (is_string($v)) {
         $v = trim(str_replace("\r\n", "\n", $v));
-        return function_exists('mb_substr') ? mb_substr($v, 0, 4000) : substr($v, 0, 4000);
+        return function_exists('mb_substr') ? mb_substr($v, 0, 10000) : substr($v, 0, 10000);
     }
     return null;
 }

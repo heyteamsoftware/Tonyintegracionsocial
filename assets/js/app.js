@@ -169,16 +169,11 @@ function startApp(fresh) {
 // Al publicar una actualización: cambia `id` (fecha nueva) y reescribe `items`.
 // Cada persona ve el aviso una vez por versión, en este mismo dispositivo.
 const RELEASE = {
-  id: '2026-11-30-2',
+  id: '2026-12-02',
   items: [
-    { icon: 'phoneApp', title: 'Mejor en el móvil', text: 'El formulario del cuaderno y el panel ya caben en pantallas pequeñas. El botón ahora dice «Guardar en el cuaderno».', roles: ['admin', 'worker'] },
-    { icon: 'sparkles', title: 'Ahora somos la Agencia ALMA-Talent', text: 'La app sigue la especificación de la agencia: binomios, personas usuarias y cuaderno de campo.', roles: ['admin', 'worker'] },
-    { icon: 'idcard', title: 'Expediente completo', text: 'Cada persona usuaria tiene ficha ampliada, entrevista diagnóstica, plan de acción (IPI) con firma, derivaciones y cuaderno.', roles: ['admin', 'worker'] },
-    { icon: 'building', title: 'Prospección de empresas', text: 'Nuevo directorio de empresas con análisis del puesto, tareas, ambiente y bitácora de contactos.', roles: ['admin', 'worker'] },
-    { icon: 'wrench', title: 'Cuaderno de campo', text: 'Cada sesión de taller recoge indicadores, nivel de autonomía (1-4) y apoyos SAAC.', roles: ['admin', 'worker'] },
-    { icon: 'chart', title: 'Cuadro de mando', text: 'El panel muestra los IPIs completados, las empresas contactadas y las alertas de seguimiento.', roles: ['admin'] },
-    { icon: 'download', title: 'PDF en un clic', text: 'Descarga en PDF el IPI, la ficha de empresa y el resumen del cuaderno.', roles: ['admin', 'worker'] },
-    { icon: 'contrast', title: 'Alto contraste', text: 'Actívalo en Más / Ajustes para leer mejor la pantalla.' },
+    { icon: 'target', title: 'Nueva pestaña «Plan de acción»', text: 'En el expediente: grado de empleabilidad, objetivos del curso y todas las actividades que necesitéis, del preparador/a o derivadas a una entidad externa. Con PDF.', roles: ['admin', 'worker'] },
+    { icon: 'plus', title: 'Alta por el binomio', text: 'Las preparadoras ya pueden dar de alta a su persona usuaria desde «Personas». Queda vinculada a su binomio.', roles: ['admin', 'worker'] },
+    { icon: 'map', title: 'El pacto y las 5 fases', text: 'Siguen en la pestaña «IPI y pacto».', roles: ['admin', 'worker'] },
   ],
 };
 

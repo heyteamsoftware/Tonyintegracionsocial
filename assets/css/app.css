@@ -1197,3 +1197,23 @@ fieldset.form-grid + fieldset.form-grid { margin-top: 22px; }
 .report-section .kv dd { margin: 0; font-size: 10pt; }
 .report-section .icon { display: none; }
 .report .small { font-size: 9pt; }
+
+/* Plan de acción del curso */
+.obj-tag { display: inline-grid; place-items: center; min-width: 30px; height: 24px; padding: 0 6px; border-radius: 7px; background: var(--brand-100); color: var(--brand-800); font-size: 12.5px; font-weight: 800; flex: none; }
+.plan-objs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.plan-objs li { display: flex; gap: 10px; align-items: flex-start; }
+.plan-objs p { margin: 0 0 2px; }
+.plan-obj-list { display: grid; gap: 10px; }
+.plan-obj { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.plan-obj textarea, .field .plan-obj textarea { min-height: 56px; }
+.act-card { border-left: 5px solid var(--brand-600); }
+.act-card.act-ext { border-left-color: var(--violet-700); }
+fieldset.act-card { margin: 0; min-width: 0; }
+.act-card .field textarea { min-height: 70px; }
+/* Encima del botón SOS (que está encima de la barra inferior) en móvil y tablet. */
+.plan-save { position: sticky; bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 80px); z-index: 36; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px 10px; box-shadow: var(--shadow); }
+.plan-save .btn-lg { min-height: 44px; }
+.plan-save.form-actions { flex-wrap: nowrap; }
+.plan-save .spacer { display: none; }
+.plan-save [type=submit] { flex: 1 1 auto; }
+@media (min-width: 1024px) { .plan-save { bottom: 96px; } }

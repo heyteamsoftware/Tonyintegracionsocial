@@ -79,6 +79,7 @@ b{font-weight:800}
 .task .intro{margin:0 0 4mm;color:var(--soft);font-size:10.5pt}
 .figs{display:grid;gap:6mm}
 .figs.n1 .fig.phone{display:grid;grid-template-columns:58mm minmax(0,1fr);gap:7mm;align-items:start}
+.figs.n1 .fig.phone.small{grid-template-columns:44mm minmax(0,1fr)}
 .figs.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .figs.n3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .figs.n2 .fig.phone .shot{width:58mm;margin:0 auto}
@@ -102,6 +103,12 @@ b{font-weight:800}
 .pair .figs.n1 .fig.phone{display:block}
 .pair .figs.n1 .fig.phone .shot{width:62mm;margin:0 auto}
 .pair .fig.wide .steps{display:block}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6mm}
+.trio .task{margin:0}
+.trio .figs.n1 .fig.phone,.trio .figs.n1 .fig.phone.small{display:block}
+.trio .fig.phone .shot{width:47mm;margin:0 auto}
+.trio .steps li{font-size:10pt}
+.trio .task h3{font-size:13.5pt}
 .scale{width:100%;border-collapse:collapse;font-size:10.5pt}
 .scale td,.scale th{border-bottom:1px solid var(--line);padding:2.4mm 3mm;text-align:left}
 .scale th{color:var(--soft);font-weight:600;font-size:9.5pt}
@@ -130,7 +137,7 @@ b{font-weight:800}
   </div>
   <div class="index">
     <div style="--c:#15803d"><b>1. Entrar en la app</b><span>Para todo el mundo, y qué hacer si algo no sale</span></div>
-    <div style="--c:#15803d"><b>2. Preparador/a laboral</b><span>Fichar, expediente, entrevista, derivaciones, plan, cuaderno y empresas</span></div>
+    <div style="--c:#15803d"><b>2. Preparador/a laboral</b><span>Alta, fichar, expediente, entrevista, plan de acción, IPI, cuaderno y empresas</span></div>
     <div style="--c:#1d4ed8"><b>3. Docente</b><span>Cuadro de mando, altas, binomios, validar y evaluar</span></div>
     <div style="--c:#b45309"><b>4. Taller y persona usuaria</b><span>Sus vistas y la escala de autonomía</span></div>
   </div>
@@ -153,14 +160,20 @@ ${part('Para todo el mundo', '#15803d', 'Entrar en la app', 'Dirección: **cifpt
 
 ${part('Si eres preparador o preparadora laboral', '#15803d', 'Tu día a día en la agencia', 'Trabajas en **binomio** (pareja) con una persona usuaria. Solo ves su expediente. Todo lo que guardas queda firmado con tu nombre.', [
   `<div class="pair">${task('Fichar al llegar y al irte', '', [figure('w-inicio', ['Aquí ves si estás en turno y cuánto llevas.', 'Al llegar, **Fichar entrada**. Al irte, **Fichar salida**.', 'Abajo está el menú. En **Personas** está tu persona usuaria.'])])}
-   ${task('Abrir el expediente de tu persona', '', [figure('w-expediente', ['Seis pestañas: Ficha, Entrevista, Plan, Derivaciones, Cuaderno y Binomio.', '**Editar ficha** para completar sus datos.', 'Botón rojo en una emergencia: dice qué hacer y a quién llamar.'])])}</div>`,
-  `<div class="pair">${task('Hacer la entrevista diagnóstica', 'En las dos primeras sesiones. Pestaña **Entrevista** → **Empezar entrevista**.', [
+   ${task('Dar de alta a tu persona usuaria', 'Menú **Personas**. Con los datos que saquéis de la entrevista.', [figure('w-alta', ['**Dar de alta a una persona usuaria**: se abre su ficha completa (los 7 bloques). Rellénala y pulsa **Guardar ficha**.', 'Ya aparece aquí, y también a tu compañera de binomio.'])])}</div>`,
+  `<div class="trio">${task('Abrir el expediente de tu persona', '', [figure('w-expediente', ['Siete pestañas: Ficha, Entrevista, Plan de acción, IPI y pacto, Derivaciones, Cuaderno y Binomio.', '**Editar ficha** para completar o corregir sus datos.', 'Botón rojo en una emergencia: dice qué hacer y a quién llamar.'])])}
+   ${task('Hacer la entrevista diagnóstica', 'En las dos primeras sesiones. Pestaña **Entrevista** → **Empezar entrevista**.', [
     figure('w-entrevista', ['Puntúa cada competencia: 1 es baja y 4 es alta.', 'Explica en una frase por qué.'], { tip: 'Al final: **Guardar borrador** si seguís otro día, o **Marcar como completa**.' }),
   ])}
-   ${task('Derivar a un servicio externo', 'Pestaña **Derivaciones** del expediente.', [
-    figure('w-derivacion', ['**Nueva derivación** si necesita Servicios Sociales, Salud Mental, Servicio Canario de Empleo, ADEPSI…', 'Cada derivación con su centro, motivo y fecha de revisión. Ese día la docente recibe un aviso.']),
+   ${task('Derivar a un servicio externo', 'Pestaña **Derivaciones** del expediente, para el seguimiento formal de cada derivación.', [
+    figure('w-derivacion', ['**Nueva derivación** si necesita Servicios Sociales, Salud Mental, Servicio Canario de Empleo, ADEPSI…', 'Cada derivación con su centro, motivo y fecha de revisión. Ese día la docente recibe un aviso.'], { cls: 'small' }),
   ])}</div>`,
-  task('Firmar el plan (IPI) y enviarlo', 'Pestaña **Plan (IPI)** → **Crear plan**. Rellena la fecha de inicio y la próxima cita, y revisa las 5 fases (ya vienen escritas de ejemplo).', [
+  task('Hacer el plan de acción del curso', 'Pestaña **Plan de acción** → **Empezar el plan**. Se va guardando como borrador en el aparato mientras escribís; al acabar, **Guardar plan**.', [
+    figure('w-plan-1', ['Grado de empleabilidad: bajo, medio-bajo, medio-alto o alto.', 'Fortalezas, dificultades y por qué ese grado.', 'Debajo, los objetivos para el curso (O1, O2…) y cómo sabréis que se ha logrado. **Añadir objetivo** para poner todos los que pactéis.']),
+    figure('w-plan-2', ['Nombre de la actividad.', 'Marca qué objetivos cubre.', 'Desarrollo paso a paso. Después: espacio, recursos, temporalización y resultados esperados.']),
+    figure('w-plan-3', ['**Actividad del preparador/a**: la hacéis vosotros.', '**Derivación a entidad externa**: con su entidad y persona de contacto.', '**Guardar plan**. Podéis añadir todas las actividades que queráis.']),
+  ]),
+  task('Firmar el pacto (IPI) y enviarlo', 'Pestaña **IPI y pacto** → **Crear plan**. Rellena la fecha de inicio y la próxima cita, y revisa las 5 fases (ya vienen escritas de ejemplo).', [
     figure('w-ipi-firma', ['La persona usuaria firma aquí con el dedo.', 'Tú firmas aquí.', 'Si sale mal, **Borrar** y repetir.'], { tip: 'Después pulsa **Guardar plan**, al final.' }),
     figure('w-ipi-enviar', ['Mientras sea borrador puedes cambiarlo.', 'Cuando esté firmado, **Enviar a validar**. Lo revisa la docente.', '**Descargar PDF** para imprimirlo.']),
   ]),
@@ -179,7 +192,7 @@ ${part('Si eres la docente', '#1d4ed8', 'Organizar, revisar y evaluar', 'Desde e
   task('Ver cómo va todo: el cuadro de mando', '', [
     figure('a-panel', ['Cifras clave: planes validados, planes por revisar y empresas.', 'Avisos pendientes. Toca uno para ir directo.', 'Cómo va el plan de cada persona usuaria.']),
   ]),
-  task('Validar un plan (IPI)', 'Cuando un binomio envía un plan, aparece en los avisos. Ábrelo en la pestaña **Plan (IPI)**.', [
+  task('Validar un plan (IPI)', 'Cuando un binomio envía un plan, aparece en los avisos. Ábrelo en la pestaña **IPI y pacto**.', [
     figure('a-ipi', ['Si está bien, **Validar**.', 'Si hay que cambiar algo, **Devolver** y escribe qué.', '**Descargar PDF** para el expediente.']),
   ]),
   task('Dar de alta a una persona usuaria', 'Menú **Personas usuarias** → **Alta de persona usuaria**.', [

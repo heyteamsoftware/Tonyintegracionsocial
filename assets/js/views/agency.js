@@ -446,7 +446,8 @@ export function openClientForm(c, onSaved) {
 const FILE_TABS = [
   ['ficha', 'Ficha', 'idcard'],
   ['entrevista', 'Entrevista', 'message'],
-  ['ipi', 'Plan (IPI)', 'map'],
+  ['plan', 'Plan de acción', 'target'],
+  ['ipi', 'IPI y pacto', 'map'],
   ['derivaciones', 'Derivaciones', 'share'],
   ['cuaderno', 'Cuaderno', 'book'],
   ['binomio', 'Binomio', 'users'],
@@ -529,6 +530,7 @@ export async function renderClientFile(ctx, { admin = false } = {}) {
 const TAB_RENDERERS = {
   ficha: renderFichaTab,
   entrevista: renderInterviewTab,
+  plan: renderActionPlanTab,
   ipi: renderIpiTab,
   derivaciones: renderReferralsTab,
   cuaderno: renderNotebookTab,
@@ -827,6 +829,294 @@ async function renderIpiTab(t) {
   };
 
   view();
+}
+
+// --- Plan de acción del curso ---------------------------------------------------
+
+const EMP_LEVELS = [
+  ['bajo', 'Bajo', 'red'],
+  ['medio_bajo', 'Medio-bajo', 'amber'],
+  ['medio_alto', 'Medio-alto', 'blue'],
+  ['alto', 'Alto', 'green'],
+];
+const EMP_TEXTS = [
+  ['strengths', 'Fortalezas para el empleo', 'Qué le ayuda: formación, experiencia, actitud, apoyos…'],
+  ['difficulties', 'Dificultades o barreras', 'Qué le frena: competencias, salud, transporte, horarios…'],
+  ['justification', 'Justificación del grado', 'Por qué valoráis ese grado de empleabilidad.'],
+];
+const ACT_TYPES = {
+  prep: { label: 'Actividad a realizar por el preparador/a', short: 'Actividad del preparador/a', variant: 'green', icon: 'user' },
+  ext: { label: 'Derivación a entidad externa', short: 'Derivación a entidad externa', variant: 'violet', icon: 'share' },
+};
+// Campos de cada tipo, en el orden del documento.
+const ACT_FIELDS = {
+  prep: [
+    ['name', 'Nombre de la actividad', 'input'],
+    ['objectives', 'Objetivo(s) que cubre', 'objectives'],
+    ['steps', 'Desarrollo de la actividad detallada paso a paso', 'area', 6],
+    ['place', 'Espacio', 'input'],
+    ['resources', 'Recursos humanos, materiales y económicos', 'area', 3],
+    ['timing', 'Temporalización', 'input'],
+    ['results', 'Resultados esperados', 'area', 3],
+  ],
+  ext: [
+    ['entity', 'Nombre de la entidad', 'input'],
+    ['contact', 'Persona de referencia o de contacto', 'input'],
+    ['name', 'Actividad a realizar (título)', 'input'],
+    ['objectives', 'Objetivo(s) que cubre', 'objectives'],
+    ['steps', 'Desarrollo de la actividad detallada paso a paso', 'area', 6],
+    ['place', 'Lugar de desarrollo de la actividad', 'input'],
+    ['resources', 'Recursos humanos, materiales y económicos', 'area', 3],
+    ['timing', 'Temporalización', 'input'],
+    ['results', 'Resultados esperados', 'area', 3],
+  ],
+};
+const newKey = (p) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+const objLabel = (objs, id) => { const i = objs.findIndex((o) => o.id === id); return i < 0 ? '' : `O${i + 1}`; };
+
+function planViewHTML(d) {
+  const emp = d.employability || {};
+  const objs = d.objectives || [];
+  const acts = d.activities || [];
+  const lv = EMP_LEVELS.find(([k]) => k === emp.level);
+  return `
+    <section class="card">
+      <h3 class="fieldset-title">${icon('chart')} Grado de empleabilidad ${lv ? badge(lv[1], lv[2]) : badge('Sin valorar', 'gray')}</h3>
+      <dl class="kv kv-wide">${EMP_TEXTS.map(([k, l]) => `<div class="kv-full"><dt>${esc(l)}</dt><dd>${emp[k] ? nl2br(emp[k]) : '<span class="muted">—</span>'}</dd></div>`).join('')}</dl>
+    </section>
+    <section class="card">
+      <h3 class="fieldset-title">${icon('target')} Objetivos para el curso</h3>
+      ${objs.length ? `<ol class="plan-objs">${objs.map((o, i) => `<li><span class="obj-tag">O${i + 1}</span><div><p>${nl2br(o.text)}</p>${o.indicator ? `<span class="small muted">Cómo sabremos que se ha logrado: ${esc(o.indicator)}</span>` : ''}</div></li>`).join('')}</ol>` : '<p class="muted">Todavía no hay objetivos.</p>'}
+    </section>
+    <section>
+      <h3 class="section-title">${icon('list')} Actividades (${acts.length})</h3>
+      ${acts.length ? acts.map((a, i) => {
+        const t = ACT_TYPES[a.type] || ACT_TYPES.prep;
+        return `<article class="card act-card act-${esc(a.type)}">
+          <div class="row" style="gap:8px;margin-bottom:8px">${badge(`${i + 1} · ${t.short}`, t.variant, t.icon)}</div>
+          <dl class="kv kv-wide">${ACT_FIELDS[a.type === 'ext' ? 'ext' : 'prep'].map(([k, l]) => {
+            const v = k === 'objectives'
+              ? (a.objectives || []).map((id) => { const o = objs.find((x) => x.id === id); return o ? `<span class="obj-tag">${objLabel(objs, id)}</span> ${esc(excerpt(o.text, 80))}` : ''; }).filter(Boolean).join('<br>')
+              : (a[k] ? nl2br(a[k]) : '');
+            return `<div class="${['steps', 'resources', 'results', 'objectives'].includes(k) ? 'kv-full' : ''}"><dt>${esc(l)}</dt><dd>${v || '<span class="muted">—</span>'}</dd></div>`;
+          }).join('')}</dl>
+        </article>`;
+      }).join('') : `<div class="card">${emptyState({ icon: 'list', title: 'Sin actividades', text: 'Añadid actividades del preparador/a o derivaciones a entidades externas.' })}</div>`}
+    </section>`;
+}
+
+function activityEditHTML(a, objs) {
+  const t = ACT_TYPES[a.type] || ACT_TYPES.prep;
+  return `<fieldset class="card act-card act-${esc(a.type)}" data-act="${esc(a.id)}" data-type="${esc(a.type)}">
+    <div class="row" style="gap:8px;margin-bottom:10px">${badge(t.label, t.variant, t.icon)}<span class="spacer"></span><button type="button" class="btn btn-ghost btn-sm" data-act-del>${icon('trash')} Quitar</button></div>
+    <div class="form-grid form-cols">
+      ${ACT_FIELDS[a.type].map(([k, l, kind, rows]) => {
+        if (kind === 'objectives') return `<div class="field field-full"><span class="field-label">${esc(l)}</span><div class="check-grid" data-objchecks>${objChecksHTML(objs, a.objectives || [])}</div></div>`;
+        if (kind === 'area') return `<div class="field field-full"><label>${esc(l)}</label><textarea data-k="${k}" rows="${rows}" maxlength="10000">${esc(a[k] || '')}</textarea></div>`;
+        return `<div class="field ${k === 'name' ? 'field-full' : ''}"><label>${esc(l)}</label><input class="input" data-k="${k}" maxlength="400" value="${esc(a[k] || '')}"></div>`;
+      }).join('')}
+    </div>
+  </fieldset>`;
+}
+
+function objChecksHTML(objs, selected) {
+  return objs.length
+    ? objs.map((o, i) => `<label class="check"><input type="checkbox" value="${esc(o.id)}" ${selected.includes(o.id) ? 'checked' : ''}><span><b>O${i + 1}</b> ${esc(excerpt(o.text || 'Objetivo sin texto', 70))}</span></label>`).join('')
+    : '<p class="small muted">Escribe primero los objetivos del curso.</p>';
+}
+
+async function renderActionPlanTab(t) {
+  let plan = await get('plan.get', { client_id: t.c.id });
+  if (!t.alive()) return;
+  const draftKey = `is-plan-draft-${t.c.id}`;
+
+  const view = () => {
+    const d = plan.data || {};
+    t.panel.innerHTML = `
+      <section class="card">
+        <header class="card-head">
+          <h3>${icon('target')} Plan de acción del curso</h3>
+          <div class="row" style="gap:6px">
+            <button type="button" class="btn btn-primary btn-sm" data-edit>${icon('edit')} ${plan.exists ? 'Editar plan' : 'Empezar el plan'}</button>
+            ${plan.exists ? `<button type="button" class="btn btn-secondary btn-sm" data-print>${icon('download')} PDF</button>` : ''}
+          </div>
+        </header>
+        <p class="small muted">Lo redacta el binomio a partir de la entrevista: grado de empleabilidad, objetivos para todo el curso y actividades detalladas.${plan.updated_at ? ` Última edición: ${fmt.dateTime(plan.updated_at)} · ${esc(plan.updated_by_name || '')}` : ''}</p>
+      </section>
+      ${plan.exists ? planViewHTML(d) : ''}`;
+    t.panel.querySelector('[data-edit]').addEventListener('click', edit);
+    t.panel.querySelector('[data-print]')?.addEventListener('click', () => printActionPlan(t.c, plan));
+  };
+
+  const edit = () => {
+    let draft = null;
+    try { draft = JSON.parse(localStorage.getItem(draftKey) || 'null'); } catch { draft = null; }
+    const d = draft || plan.data || {};
+    const emp = d.employability || {};
+    const objs = (d.objectives || []).map((o) => ({ ...o }));
+    const acts = d.activities || [];
+    t.panel.innerHTML = `
+      <form class="stack-lg" novalidate data-form>
+        ${draft ? `<div class="notice notice-info">${icon('history')}<span style="flex:1">Se ha recuperado un borrador que no llegaste a guardar.</span><button type="button" class="btn btn-ghost btn-sm" data-discard>Descartar</button></div>` : ''}
+        <section class="card form-grid">
+          <h3 class="fieldset-title">${icon('chart')} Grado de empleabilidad</h3>
+          <div class="seg seg-wrap" role="radiogroup" aria-label="Grado de empleabilidad">
+            ${EMP_LEVELS.map(([k, l]) => `<label><input type="radio" name="emp_level" value="${k}" ${emp.level === k ? 'checked' : ''}>${esc(l)}</label>`).join('')}
+          </div>
+          ${EMP_TEXTS.map(([k, l, ph]) => `<div class="field"><label>${esc(l)}</label><textarea data-emp="${k}" rows="3" maxlength="10000" placeholder="${esc(ph)}">${esc(emp[k] || '')}</textarea></div>`).join('')}
+        </section>
+        <section class="card form-grid">
+          <h3 class="fieldset-title">${icon('target')} Objetivos para el curso</h3>
+          <p class="small muted">Concretos y pactados con la persona. Cada actividad indicará qué objetivos cubre.</p>
+          <div class="plan-obj-list" data-objs></div>
+          <div><button type="button" class="btn btn-secondary btn-sm" data-obj-add>${icon('plus')} Añadir objetivo</button></div>
+        </section>
+        <section class="stack">
+          <h3 class="section-title">${icon('list')} Actividades</h3>
+          <div class="stack" data-acts>${acts.map((a) => activityEditHTML(a, objs)).join('')}</div>
+          <div class="row" style="gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-secondary" data-act-add="prep">${icon('plus')} Actividad del preparador/a</button>
+            <button type="button" class="btn btn-secondary" data-act-add="ext">${icon('plus')} Derivación a entidad externa</button>
+          </div>
+        </section>
+        <p class="form-error" hidden></p>
+        <div class="row form-actions plan-save">
+          <button type="button" class="btn btn-secondary" data-cancel>Cancelar</button>
+          <span class="spacer"></span>
+          <button type="submit" class="btn btn-primary btn-lg">${icon('check')} Guardar plan</button>
+        </div>
+      </form>`;
+    const form = t.panel.querySelector('[data-form]');
+    const objBox = form.querySelector('[data-objs]');
+    const actBox = form.querySelector('[data-acts]');
+
+    const readObjs = () => [...objBox.querySelectorAll('[data-obj]')].map((row) => ({
+      id: row.dataset.obj,
+      text: row.querySelector('[data-o="text"]').value.trim(),
+      indicator: row.querySelector('[data-o="indicator"]').value.trim(),
+    }));
+    const renderObjs = (list) => {
+      objBox.innerHTML = list.map((o, i) => `
+        <div class="plan-obj" data-obj="${esc(o.id)}">
+          <span class="obj-tag">O${i + 1}</span>
+          <div class="form-grid" style="gap:8px">
+            <textarea data-o="text" rows="2" maxlength="2000" placeholder="Objetivo concreto (p. ej.: Elaborar su currículum adaptado antes de febrero)">${esc(o.text || '')}</textarea>
+            <input class="input" data-o="indicator" maxlength="400" placeholder="Cómo sabremos que se ha logrado" value="${esc(o.indicator || '')}">
+          </div>
+          <button type="button" class="btn-icon" data-obj-del aria-label="Quitar objetivo">${icon('trash')}</button>
+        </div>`).join('');
+    };
+    const syncChecks = () => {
+      const list = readObjs();
+      actBox.querySelectorAll('[data-objchecks]').forEach((box) => {
+        const sel = [...box.querySelectorAll('input:checked')].map((i) => i.value);
+        box.innerHTML = objChecksHTML(list, sel);
+      });
+    };
+    const collect = () => ({
+      employability: {
+        level: form.querySelector('[name=emp_level]:checked')?.value || '',
+        ...Object.fromEntries([...form.querySelectorAll('[data-emp]')].map((el) => [el.dataset.emp, el.value.trim()])),
+      },
+      objectives: readObjs(),
+      activities: [...actBox.querySelectorAll('[data-act]')].map((card) => ({
+        id: card.dataset.act,
+        type: card.dataset.type,
+        ...Object.fromEntries([...card.querySelectorAll('[data-k]')].map((el) => [el.dataset.k, el.value.trim()])),
+        objectives: [...card.querySelectorAll('[data-objchecks] input:checked')].map((i) => i.value),
+      })),
+    });
+    const saveDraft = () => { try { localStorage.setItem(draftKey, JSON.stringify(collect())); } catch { /* sin almacenamiento */ } };
+    let draftTimer;
+    form.addEventListener('input', (e) => {
+      if (e.target.dataset.o === 'text') syncChecks();
+      clearTimeout(draftTimer);
+      draftTimer = setTimeout(saveDraft, 700);
+    });
+    form.addEventListener('change', () => { clearTimeout(draftTimer); draftTimer = setTimeout(saveDraft, 300); });
+
+    renderObjs(objs.length ? objs : [{ id: newKey('o'), text: '', indicator: '' }]);
+    syncChecks();
+
+    form.addEventListener('click', async (e) => {
+      if (e.target.closest('[data-obj-add]')) {
+        renderObjs([...readObjs(), { id: newKey('o'), text: '', indicator: '' }]);
+        syncChecks();
+        objBox.querySelector('[data-obj]:last-child textarea')?.focus();
+      }
+      const od = e.target.closest('[data-obj-del]');
+      if (od) {
+        od.closest('[data-obj]').remove();
+        renderObjs(readObjs());
+        syncChecks();
+        saveDraft();
+      }
+      const add = e.target.closest('[data-act-add]');
+      if (add) {
+        actBox.insertAdjacentHTML('beforeend', activityEditHTML({ id: newKey('a'), type: add.dataset.actAdd, objectives: [] }, readObjs()));
+        const last = actBox.lastElementChild;
+        last.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        last.querySelector('input,textarea')?.focus({ preventScroll: true });
+      }
+      const del = e.target.closest('[data-act-del]');
+      if (del && await confirmDialog({ title: 'Quitar actividad', message: 'Se quitará esta actividad del plan (al guardar).', confirmLabel: 'Quitar', danger: true })) {
+        del.closest('[data-act]').remove();
+        saveDraft();
+      }
+    });
+    form.querySelector('[data-cancel]').addEventListener('click', view);
+    form.querySelector('[data-discard]')?.addEventListener('click', () => {
+      try { localStorage.removeItem(draftKey); } catch { /* sin almacenamiento */ }
+      edit();
+    });
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const data = collect();
+      const bad = data.activities.find((a) => !a.name || (a.type === 'ext' && !a.entity));
+      if (bad) {
+        showFormError(form, bad.type === 'ext' && !bad.entity ? 'Cada derivación necesita el nombre de la entidad.' : 'Cada actividad necesita un nombre o título.');
+        actBox.querySelector(`[data-act="${CSS.escape(bad.id)}"]`)?.scrollIntoView({ block: 'center' });
+        return;
+      }
+      busy(form.querySelector('[type=submit]'), async () => {
+        try {
+          plan = await post('plan.save', { client_id: t.c.id, data });
+          try { localStorage.removeItem(draftKey); } catch { /* sin almacenamiento */ }
+          toast('Plan de acción guardado', 'success');
+          view();
+        } catch (err) {
+          showFormError(form, err.message);
+        }
+      });
+    });
+  };
+
+  view();
+}
+
+function printActionPlan(c, plan) {
+  const d = plan.data || {};
+  const emp = d.employability || {};
+  const objs = d.objectives || [];
+  const lv = EMP_LEVELS.find(([k]) => k === emp.level);
+  printDocument(`
+    <div class="report">
+      ${reportHeader('Plan de acción', `Persona usuaria: ${c.name}${plan.updated_at ? ` · actualizado el ${fmt.date(plan.updated_at)}` : ''}`)}
+      ${personBlock(c)}
+      <h2>Grado de empleabilidad: ${esc(lv ? lv[1] : 'sin valorar')}</h2>
+      <table><tbody>${EMP_TEXTS.map(([k, l]) => `<tr><th>${esc(l)}</th><td>${nl2br(emp[k] || '')}</td></tr>`).join('')}</tbody></table>
+      <h2>Objetivos para el curso</h2>
+      ${objs.length ? `<table><thead><tr><th>N.º</th><th>Objetivo</th><th>Cómo sabremos que se ha logrado</th></tr></thead><tbody>${objs.map((o, i) => `<tr><td>O${i + 1}</td><td>${nl2br(o.text)}</td><td>${esc(o.indicator || '')}</td></tr>`).join('')}</tbody></table>` : '<p>Sin objetivos.</p>'}
+      <h2>Actividades</h2>
+      ${(d.activities || []).map((a, i) => `
+        <div class="report-entry">
+          <h3>${i + 1}. ${esc((ACT_TYPES[a.type] || ACT_TYPES.prep).label)}</h3>
+          <table><tbody>${ACT_FIELDS[a.type === 'ext' ? 'ext' : 'prep'].map(([k, l]) => `<tr><th>${esc(l)}</th><td>${k === 'objectives'
+            ? (a.objectives || []).map((id) => { const o = objs.find((x) => x.id === id); return o ? `${objLabel(objs, id)} · ${esc(o.text)}` : ''; }).filter(Boolean).join('<br>')
+            : nl2br(a[k] || '')}</td></tr>`).join('')}</tbody></table>
+        </div>`).join('') || '<p>Sin actividades.</p>'}
+      ${REPORT_FOOT}
+    </div>`);
 }
 
 // --- Derivaciones -------------------------------------------------------------

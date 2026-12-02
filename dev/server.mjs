@@ -18,19 +18,19 @@ const day = (offset = 0) => { const x = new Date(); x.setDate(x.getDate() + offs
 const stamp = (minutesAgo = 0) => { const x = new Date(Date.now() - minutesAgo * 60000); return `${day(0).slice(0, 0)}${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())} ${pad(x.getHours())}:${pad(x.getMinutes())}:${pad(x.getSeconds())}`; };
 const weekStart = () => { const x = new Date(); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; };
 
-const admin = { id: 1, role: 'admin', name: 'Ana Martín', position: 'Dirección / RRHH', employee_code: '', color: '#15803D' };
+const admin = { id: 1, role: 'admin', name: 'Ana Martín', position: 'Profesorado IBR', employee_code: '', color: '#15803D' };
 const workers = [
   { id: 2, name: 'Lucía Fernández', color: '#0E9384' }, { id: 3, name: 'Marta Ruiz', color: '#7C3AED' },
   { id: 4, name: 'Sara Gómez', color: '#C2410C' }, { id: 5, name: 'Paula Navarro', color: '#0369A1' },
   { id: 6, name: 'Irene Molina', color: '#15803D' }, { id: 7, name: 'Carmen Ortega', color: '#BE185D' },
 ];
-const me = { id: 2, role: 'worker', name: 'Lucía Fernández', position: 'Técnica en Integración Social', employee_code: 'IS-001', color: '#0E9384' };
+const me = { id: 2, role: 'worker', name: 'Lucía Fernández', position: 'Preparador/a laboral', employee_code: 'IS-001', color: '#0E9384' };
 const member = (id) => { const w = workers.find((x) => x.id === id); return { id: w.id, name: w.name, color: w.color }; };
 
 const teams = [
-  { id: 1, name: 'Cuadrilla Azul', color: '#1463B3', client_id: 1, client_name: 'Álex R.', client_code: 'IFC-01', members: [member(2), member(3)], active: true, objectives_count: 2, avg_progress: 45 },
-  { id: 2, name: 'Cuadrilla Verde', color: '#0E9384', client_id: 2, client_name: 'Nerea C.', client_code: 'IFC-02', members: [member(4), member(5), member(6)], active: true, objectives_count: 2, avg_progress: 70 },
-  { id: 3, name: 'Cuadrilla Violeta', color: '#7C3AED', client_id: 3, client_name: 'Hugo B.', client_code: 'IFC-03', members: [member(7)], active: true, objectives_count: 0, avg_progress: null },
+  { id: 1, name: 'Binomio Azul', color: '#1463B3', client_id: 1, client_name: 'Álex R.', client_code: 'IFC-01', members: [member(2), member(3)], active: true, objectives_count: 2, avg_progress: 45 },
+  { id: 2, name: 'Binomio Verde', color: '#0E9384', client_id: 2, client_name: 'Nerea C.', client_code: 'IFC-02', members: [member(4), member(5), member(6)], active: true, objectives_count: 2, avg_progress: 70 },
+  { id: 3, name: 'Binomio Violeta', color: '#7C3AED', client_id: 3, client_name: 'Hugo B.', client_code: 'IFC-03', members: [member(7)], active: true, objectives_count: 0, avg_progress: null },
 ];
 const clients = [
   {
@@ -79,7 +79,7 @@ const incidents = [
   { id: 1, user_id: 2, user_name: 'Lucía Fernández', user_color: '#0E9384', client_id: 1, client_name: 'Álex R.', severity: 'baja', category: 'material', title: 'Auriculares de Álex rotos', description: 'Los auriculares que usa para regularse se han roto durante el recreo.', actions_taken: '', occurred_at: stamp(3000), status: 'cerrada', resolution: 'La familia traerá unos nuevos el lunes.', created_at: stamp(2990) },
 ];
 const announcements = [
-  { id: 3, title: 'Cambio en el protocolo de salidas', body: 'A partir del lunes, todas las salidas fuera del centro deberán comunicarse con 24 horas de antelación mediante una incidencia de tipo «Otra» indicando destino y horario.\n\nLa cuadrilla deberá llevar siempre el teléfono de contacto del usuario.', category: 'protocolo', pinned: 1, created_at: stamp(120), updated_at: null, author_name: 'Ana Martín', read_at: null, read_count: 3 },
+  { id: 3, title: 'Cambio en el protocolo de salidas', body: 'A partir del lunes, todas las salidas fuera del centro deberán comunicarse con 24 horas de antelación mediante una incidencia de tipo «Otra» indicando destino y horario.\n\nEl binomio deberá llevar siempre el teléfono de contacto del usuario.', category: 'protocolo', pinned: 1, created_at: stamp(120), updated_at: null, author_name: 'Ana Martín', read_at: null, read_count: 3 },
   { id: 2, title: 'Recordatorio: registro diario', body: 'Recordad registrar las intervenciones el mismo día.', category: 'recordatorio', pinned: 0, created_at: stamp(3000), updated_at: null, author_name: 'Ana Martín', read_at: stamp(2000), read_count: 6 },
 ];
 
@@ -100,7 +100,7 @@ const routes = {
   'auth.roster': () => ({
     admins: [{ id: admin.id, name: admin.name, color: admin.color }],
     groups: teams.map((t) => ({ id: t.id, name: t.name, color: t.color, members: t.members })),
-    workers: workers.map((w, i) => ({ id: w.id, name: w.name, color: w.color, position: 'Técnica en Integración Social' })),
+    workers: workers.map((w, i) => ({ id: w.id, name: w.name, color: w.color, position: 'Preparador/a laboral' })),
   }),
   'auth.enter': (_, q, b) => ({ user: Number(b.user_id) === 1 ? admin : me, csrf: 'x'.repeat(40) }),
   'auth.logout': () => ({ user: null }),
@@ -122,7 +122,7 @@ const routes = {
   'clients.list': (role) => clients.filter((c) => role === 'admin' || c.id === 1).map((c) => ({ id: c.id, code: c.code, name: c.name, birth_date: c.birth_date, group_name: c.group_name, active: true, has_allergies: !!c.allergies, has_medication: !!c.medication, support_summary: c.support_needs, teams: teams.filter((t) => t.client_id === c.id) })),
   'clients.get': (_, q) => { const c = clients.find((x) => x.id === Number(q.id)) || clients[0]; return { ...c, teams: teams.filter((t) => t.client_id === c.id), objectives: objectives.filter((o) => o.client_id === c.id), recent: interventions.filter((i) => i.client_id === c.id).map((i) => ({ ...i, excerpt: i.description })) }; },
   'teams.list': () => teams,
-  'users.list': () => [{ ...admin, active: true, teams: [], last_seen_at: stamp(0) }, ...workers.map((w, i) => ({ ...w, role: 'worker', position: 'Técnica en Integración Social', employee_code: `IS-00${i + 1}`, active: true, last_seen_at: i === 5 ? null : stamp(i * 50), teams: teams.filter((t) => t.members.some((m) => m.id === w.id)) }))],
+  'users.list': () => [{ ...admin, active: true, teams: [], last_seen_at: stamp(0) }, ...workers.map((w, i) => ({ ...w, role: 'worker', position: 'Preparador/a laboral', employee_code: `IS-00${i + 1}`, active: true, last_seen_at: i === 5 ? null : stamp(i * 50), teams: teams.filter((t) => t.members.some((m) => m.id === w.id)) }))],
   'objectives.list': (role) => ({ week_start: ws, objectives: role === 'admin' ? objectives : objectives.filter((o) => o.team_id === 1) }),
   'objectives.logs': () => [{ id: 1, progress: 60, status: 'en_curso', note: 'Ya reconoce las monedas de 1 y 2 euros.', created_at: stamp(90), user_name: 'Marta Ruiz', user_color: '#7C3AED' }],
   'objectives.progress': (_, q, b) => ({ ...objectives.find((o) => o.id === Number(b.id)), progress: Number(b.progress) }),
@@ -143,7 +143,7 @@ const routes = {
     kpis: { workers_total: 6, working: 3, paused: 1, online: 4, seconds_today: staff.reduce((s, x) => s + x.today_seconds, 0), interventions_today: 2, pending_evaluation: 2, open_incidents: 1, highlighted_week: 1 },
     staff, feed: interventions, incidents: incidents.filter((i) => i.status !== 'cerrada'),
     teams: teams.map((t) => ({ id: t.id, name: t.name, color: t.color, client_name: t.client_name, objectives: t.objectives_count, avg_progress: t.avg_progress || 0, achieved: t.id === 2 ? 1 : 0 })),
-    activity: [{ id: 1, progress: 60, status: 'en_curso', note: 'Ya reconoce las monedas.', created_at: stamp(90), user_name: 'Marta Ruiz', title: objectives[0].title, team_name: 'Cuadrilla Azul' }],
+    activity: [{ id: 1, progress: 60, status: 'en_curso', note: 'Ya reconoce las monedas.', created_at: stamp(90), user_name: 'Marta Ruiz', title: objectives[0].title, team_name: 'Binomio Azul' }],
   }),
   'admin.report': () => ({ from: day(-11), to: day(0), generated_at: stamp(0), summary: workers.map((w, i) => ({ id: w.id, name: w.name, employee_code: `IS-00${i + 1}`, worked_seconds: 30 * 3600 - i * 3000, shifts: 8, days: 8, interventions: 10 - i, highlighted: i % 2, avg_achievement: 2.8, evaluated: 6 - i, avg_score: 7.4 - i * 0.3, incidents: i % 3, objective_updates: 5, by_type: { ocio: 2, autonomia: 4, academico: 2, conductual: 1 } })), detail: null }),
 };
@@ -168,6 +168,23 @@ const ipis = {
   },
 };
 const interviews = { 1: { status: 'completa', data: { availability: { schedule: ['intensiva_m'], start: 'inmediata', geo: 'municipio' }, competencies: { bae: { score: 2, note: 'Necesita apoyo para enviar CV.' }, coping: { score: 3, note: '' } }, bae: { means: { cv: { used: 'si', result: '1 entrevista' }, sepe: { used: 'no' } }, time: '4 meses' } }, updated_at: stamp(500), updated_by_name: 'Lucía Fernández' } };
+const plans = {
+  1: {
+    client_id: 1, exists: true, updated_at: stamp(300), updated_by_name: 'Lucía Fernández',
+    data: {
+      employability: { level: 'medio_bajo', strengths: 'Puntual, constante y con buena disposición en el taller de almacén.', difficulties: 'Le cuestan los cambios de rutina y desplazarse solo a zonas nuevas.', justification: 'Tiene hábitos laborales básicos, pero necesita apoyo para la búsqueda de empleo y la movilidad.' },
+      objectives: [
+        { id: 'o1', text: 'Elaborar su currículum adaptado con apoyo visual antes de febrero.', indicator: 'CV impreso y en el correo' },
+        { id: 'o2', text: 'Ir solo en guagua del centro a La Isleta.', indicator: 'Tres trayectos sin ayuda' },
+        { id: 'o3', text: 'Hacer prácticas FEOE en una empresa de logística.', indicator: 'Convenio firmado' },
+      ],
+      activities: [
+        { id: 'a1', type: 'prep', name: 'Taller de currículum con pictogramas', objectives: ['o1'], steps: '1. Repasar con Álex su experiencia y aficiones.\n2. Elegir una plantilla con pictogramas.\n3. Redactar cada apartado juntos.\n4. Revisarlo con su familia.', place: 'Aula de informática', resources: 'Binomio, ordenador, impresora y plantilla de CV adaptado.', timing: 'Jueves de enero, 1 h', results: 'Álex tiene un CV que entiende y sabe explicar.' },
+        { id: 'a2', type: 'ext', entity: 'Servicio Canario de Empleo', contact: 'Orientadora de la oficina de La Isleta', name: 'Inscripción como demandante de empleo', objectives: ['o3'], steps: '1. Pedir cita previa.\n2. Acompañarle a la oficina.\n3. Recoger el documento de inscripción.', place: 'Oficina del SCE de La Isleta', resources: 'Binomio, DNI y CV impreso.', timing: 'Febrero', results: 'Inscrito y con una orientadora de referencia.' },
+      ],
+    },
+  },
+};
 let referrals = [{ id: 1, client_id: 1, origin_center: 'Agencia Simulada ALMA-Talent', technician: 'Lucía Fernández', target_center: 'Servicio Canario de Empleo', contact: 'Oficina Isleta', reason: 'Inscripción como demandante y orientación.', review_date: day(-1), status: 'abierta', author_name: 'Lucía Fernández', created_at: stamp(4000) }];
 const companies = [
   { id: 1, trade_name: 'Hotel Puerto Isleta', legal_name: 'Puerto Isleta SL', cif: 'B00000000', address: 'C/ La Naval 1', postal_code: '35008', phone: '928 000 000', email: 'rrhh@example.com', web: '', sector: 'Hostelería', entity_type: 'ordinaria', employees: 40, manager: 'Carmen D.', status: 'propuesta', status_note: '', prospector_id: 2, prospector_name: 'Lucía Fernández', job: { position: 'Ayudante de cocina', physical: '2-4', pace: 'alta', interaction: 'media' }, tasks: { central: [{ time: '08:00', task: 'Recepción de mercancía', support: 'Pictogramas' }] }, env: { noise: '3', light: '1' }, contacts: [{ id: 1, contact_date: day(-5), kind: 'visita', summary: 'Presentación de la agencia a la jefa de cocina.', agreements: 'Enviar dossier.', follow_up_date: day(-1), author_id: 2, author_name: 'Lucía Fernández', created_at: stamp(7000) }], contacts_count: 1, last_contact: day(-5), follow_up_date: day(-1) },
@@ -194,6 +211,8 @@ Object.assign(routes, {
   'ipi.save': (_, q, b) => { const prev = ipis[b.client_id] || { preparers: ['Lucía Fernández'] }; ipis[b.client_id] = { ...prev, exists: true, status: prev.status === 'devuelto' ? 'borrador' : (prev.status || 'borrador'), pact: b.pact, phases: b.phases, signature_user: b.signature_user, signature_prep: b.signature_prep, signed_at: b.signature_user && b.signature_prep ? stamp(0) : null, phases_done: b.phases.filter((p) => p.status === 'conseguido').length }; return ipis[b.client_id]; },
   'ipi.submit': (_, q, b) => Object.assign(ipis[b.client_id], { status: 'enviado', submitted_at: stamp(0) }),
   'ipi.review': (_, q, b) => Object.assign(ipis[b.client_id], { status: b.decision === 'validar' ? 'validado' : 'devuelto', review_note: b.note, validated_at: stamp(0), validated_by_name: admin.name }),
+  'plan.get': (_, q) => plans[q.client_id] || { client_id: Number(q.client_id), exists: false, data: {} },
+  'plan.save': (_, q, b) => { plans[b.client_id] = { client_id: b.client_id, exists: true, data: b.data, updated_at: stamp(0), updated_by_name: me.name }; return plans[b.client_id]; },
   'referrals.list': () => referrals,
   'referrals.save': (_, q, b) => { if (b.id) referrals = referrals.map((r) => (r.id === b.id ? { ...r, ...b } : r)); else referrals = [{ ...b, id: Date.now(), author_name: me.name, created_at: stamp(0) }, ...referrals]; return referrals; },
   'referrals.delete': (_, q, b) => { referrals = referrals.filter((r) => r.id !== b.id); return referrals; },

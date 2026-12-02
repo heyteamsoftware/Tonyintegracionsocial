@@ -10,7 +10,7 @@ import {
   openIncidentForm, incidentCard, announcementCard, objectiveCard, openObjectiveProgress, openObjectiveLogs,
   weekNavHTML, canOfferInstall, installApp, themeToggleItem, contrastToggleItem, bindThemeToggle,
 } from './shared.js?v=3';
-import { renderClientFile } from './agency.js?v=3';
+import { renderClientFile, openClientForm } from './agency.js?v=3';
 
 export const workerNav = {
   tabs: [
@@ -321,12 +321,18 @@ async function home(ctx) {
 async function clientsList(ctx) {
   const list = await get('clients.list');
   if (!ctx.isActive()) return;
+  const newBtn = `<button type="button" class="btn btn-primary" data-new-client>${icon('plus')} Dar de alta a una persona usuaria</button>`;
+  const bindNew = () => ctx.el.querySelector('[data-new-client]')?.addEventListener('click', () => openClientForm(null, (id) => ctx.navigate(`/usuarios/${id}?tab=ficha`)));
   if (!list.length) {
-    ctx.el.innerHTML = `<div class="card">${emptyState({ icon: 'users', title: 'No tienes personas usuarias asignadas', text: 'La docente te asignará a un binomio con una persona usuaria del programa IFC+21 / CFGB.' })}</div>`;
+    ctx.el.innerHTML = `<div class="card">${emptyState({ icon: 'users', title: 'Aún no tienes personas usuarias', text: 'Dala de alta tú con los datos de la entrevista: quedará vinculada a tu binomio. También puede asignártela la docente.', action: newBtn })}</div>`;
+    bindNew();
     return;
   }
   ctx.el.innerHTML = `
-    <div class="notice notice-info" style="margin-bottom:14px">${icon('lock')}<span>Información confidencial (LOPD/RGPD). Consulta los expedientes solo para el desempeño de tus funciones y no compartas sus datos.</span></div>
+    <div class="page-actions">
+      <div class="notice notice-info" style="flex:1 1 300px">${icon('lock')}<span>Información confidencial (LOPD/RGPD). Consulta los expedientes solo para el desempeño de tus funciones y no compartas sus datos.</span></div>
+      ${newBtn}
+    </div>
     <div class="client-cards">
       ${list.map((c) => {
         const age = fmt.age(c.birth_date);
@@ -348,6 +354,7 @@ async function clientsList(ctx) {
           </a>`;
       }).join('')}
     </div>`;
+  bindNew();
 }
 
 async function clientDetail(ctx) {
@@ -854,7 +861,7 @@ async function more(ctx) {
 
 export const workerRoutes = [
   { path: '/inicio', title: 'Inicio', render: home },
-  { path: '/usuarios', title: 'Mis usuarios', render: clientsList },
+  { path: '/usuarios', title: 'Personas usuarias', render: clientsList },
   { path: '/usuarios/:id', title: 'Expediente', nav: '/usuarios', back: '/usuarios', render: clientDetail },
   { path: '/objetivos', title: 'Objetivos semanales', render: objectives },
   { path: '/diario', title: 'Cuaderno de campo', subtitle: 'Seguimiento diario en taller', render: diary },
